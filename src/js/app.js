@@ -334,12 +334,23 @@ class NomadApp {
       w = this.idleWidth();
       h = IDLE_H;
     }
-    const key = `${w}x${h}:${expanded}:${this.xOffset}`;
+    // Floating modes need transparent window room around the pill for
+    // their top offset, border, radius and shadow. Without these insets
+    // Island's CSS top:8px pushed its bottom 8px outside the window.
+    const style = (this.settings && this.settings.settings.style) || "notch";
+    const insets = {
+      notch: { x: 0, top: 0, bottom: 0 },
+      capsule: { x: 14, top: 6, bottom: 16 },
+      island: { x: 14, top: 8, bottom: 16 }
+    }[style] || { x: 0, top: 0, bottom: 0 };
+    const winW = w + insets.x * 2;
+    const winH = h + insets.top + insets.bottom;
+    const key = `${w}x${h}:${winW}x${winH}:${style}:${expanded}:${this.xOffset}`;
     if (key === this._lastSizeKey) return; // no DOM write, no IPC when unchanged
     this._lastSizeKey = key;
     c.style.width = `${w}px`;
     c.style.height = `${h}px`;
-    setNotchExpanded(w, h, expanded, this.xOffset);
+    setNotchExpanded(winW, winH, expanded, this.xOffset);
   }
 
   /** Re-measure after async content lands (weather, prayer, lyrics). */
@@ -581,6 +592,10 @@ class NomadApp {
       });
     }
     if (q.get("timeformat") && this.settings) this.settings.settings.timeFormat = q.get("timeformat");
+    if (q.get("style") && this.settings) {
+      this.settings.settings.style = q.get("style");
+      this.applySettings(this.settings.settings);
+    }
     if (q.get("glyph")) {
       const states = {
         charging: { battery: 82, charging: true, wifiLevel: 3, isDisconnected: false },

@@ -104,7 +104,11 @@ export async function checkForUpdate() {
     }
     return { status: "none", message: "Sudah versi terbaru." };
   } catch (e) {
-    return { status: "error", message: String(e && e.message ? e.message : e) };
+    // While a release is still building, latest.json is not published yet
+    // and the plugin throws a raw "valid release JSON" error. That is a
+    // normal not-ready state, not something to show Mr Wan verbatim.
+    console.warn("[Updater] check failed:", e);
+    return { status: "pending", message: "Update belum tersedia, coba lagi sebentar lagi, Mr Wan." };
   }
 }
 

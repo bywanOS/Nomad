@@ -20,12 +20,14 @@ button:disabled{opacity:.45;cursor:default}
   display:flex;flex-direction:column}
 .style-notch .notch-base{border-radius:0 0 13px 13px}
 .style-notch.expanded .notch-base{border-radius:0 0 24px 24px}
-.style-capsule .notch-base{border-radius:13px}
+.style-capsule{top:6px}
+.style-capsule .notch-base{border-radius:13px;border:1px solid var(--line)}
 .style-capsule.expanded .notch-base{border-radius:24px}
 .style-island{top:8px}
 .style-island .notch-base{border-radius:13px;background:rgba(0,0,0,.86);
   backdrop-filter:blur(18px);border:1px solid var(--line)}
 .style-island.expanded .notch-base{border-radius:24px}
+.style-capsule .notch-base,.style-island .notch-base{box-shadow:0 12px 30px rgba(0,0,0,.48),0 2px 8px rgba(0,0,0,.38)}
 
 /* Idle: blocks kiri/tengah/kanan, fit-content width measured at runtime */
 .idle-bar{height:26px;display:flex;align-items:center;gap:10px;padding:0 9px;white-space:nowrap}
@@ -356,7 +358,9 @@ button:disabled{opacity:.45;cursor:default}
 .color-input{width:34px;height:22px;border:1px solid var(--line);border-radius:6px;background:#0a0a0c;padding:1px;cursor:pointer}
 .text-input.small{width:110px}
 .style-notch .notch-base{border-radius:0 0 var(--pill-radius,13px) var(--pill-radius,13px)}
+.style-notch.expanded .notch-base{border-radius:0 0 max(var(--pill-radius,13px),24px) max(var(--pill-radius,13px),24px)}
 .style-capsule .notch-base,.style-island .notch-base{border-radius:var(--pill-radius,13px)}
+.style-capsule.expanded .notch-base,.style-island.expanded .notch-base{border-radius:max(var(--pill-radius,13px),24px)}
 .idle-bar{height:var(--idle-h,26px)}
 .notch-container.away .idle-bar{opacity:0}
 .notch-container.away .notch-base{border-radius:0 0 6px 6px}

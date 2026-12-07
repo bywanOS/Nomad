@@ -435,7 +435,8 @@ export class SettingsManager {
               else if (event.event === "Finished") this.setUpdateStatus("Update terpasang, Nomad restart...");
             });
           } catch (e) {
-            this.setUpdateStatus(`Gagal pasang update: ${e && e.message ? e.message : e}`);
+            console.warn("[Updater] install failed:", e);
+            this.setUpdateStatus("Belum bisa pasang update, coba lagi sebentar lagi, Mr Wan.");
           }
           return;
         }
@@ -447,7 +448,7 @@ export class SettingsManager {
           this.dom.btnUpdate.textContent = `Pasang v${r.version}`;
         } else if (r.status === "none") this.setUpdateStatus("Sudah versi terbaru, Mr Wan.");
         else if (r.status === "unavailable") this.setUpdateStatus(r.message || "Updater belum terpasang di build ini.");
-        else this.setUpdateStatus(`Gagal cek update: ${r.message}`);
+        else this.setUpdateStatus(r.message || "Update belum tersedia, coba lagi sebentar lagi, Mr Wan.");
       });
     }
   }
