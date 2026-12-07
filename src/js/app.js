@@ -107,6 +107,7 @@ class NomadApp {
     this.setupGlyphPop();
     this.renderHomeCalendar();
     this.setupNavigation();
+    this.setupRefitObserver();
     this.setupHover();
     this.setupDraggable();
     if (this.dom.btnClose) this.dom.btnClose.addEventListener("click", () => closeApp());
@@ -313,41 +314,52 @@ class NomadApp {
     setTimeout(() => { this.updateClock(); this.scheduleClock(); }, ms);
   }
 
+  /** Per-mode geometry. Notch flush/solid; Capsule compact float;
+      Island larger float with roomier expanded width and taller,
+      wider two-sided idle. Insets give the transparent window room
+      for each mode's top offset, border, radius and shadow. */
+  styleMetrics() {
+    const style = (this.settings && this.settings.settings.style) || "notch";
+    return {
+      notch: { dw: 0, idleExtraH: 0, border: 0, insets: { x: 0, top: 0, bottom: 0 } },
+      capsule: { dw: -16, idleExtraH: 2, border: 2, insets: { x: 14, top: 6, bottom: 16 } },
+      island: { dw: 24, idleExtraH: 8, border: 2, insets: { x: 18, top: 12, bottom: 22 } }
+    }[style] || { dw: 0, idleExtraH: 0, border: 0, insets: { x: 0, top: 0, bottom: 0 } };
+  }
+
   applySize(expanded) {
     const c = this.dom.container;
     if (!c) return;
+    const m = this.styleMetrics();
     let w, h;
     if (expanded) {
-      w = PAGE_WIDTHS[this.activeTab] || 540;
+      w = (PAGE_WIDTHS[this.activeTab] || 540) + m.dw;
       // Measure real content height at target width, then lock it in.
+      // Cap is only a runaway guard: Settings-Idle measures ~399px in
+      // Chromium and more with Windows Segoe UI metrics, so the old
+      // 400px cap clipped its bottom rows on the laptop.
       const prevW = c.style.width, prevH = c.style.height, prevT = c.style.transition;
       c.style.transition = "none";
       c.style.width = `${w}px`;
       c.style.height = "auto";
-      h = Math.min(400, Math.ceil(c.scrollHeight));
+      h = Math.min(480, Math.ceil(c.scrollHeight));
       c.style.width = prevW; c.style.height = prevH;
       void c.offsetHeight;
       c.style.transition = prevT;
     } else if (c.classList.contains("away")) {
       w = 64; h = 8;
     } else {
-      w = this.idleWidth();
-      h = IDLE_H;
+      w = this.idleWidth() + m.border;
+      h = IDLE_H + m.idleExtraH;
     }
-    // Floating modes need transparent window room around the pill for
-    // their top offset, border, radius and shadow. Without these insets
-    // Island's CSS top:8px pushed its bottom 8px outside the window.
     const style = (this.settings && this.settings.settings.style) || "notch";
-    const insets = {
-      notch: { x: 0, top: 0, bottom: 0 },
-      capsule: { x: 14, top: 6, bottom: 16 },
-      island: { x: 14, top: 8, bottom: 16 }
-    }[style] || { x: 0, top: 0, bottom: 0 };
+    const insets = m.insets;
     const winW = w + insets.x * 2;
     const winH = h + insets.top + insets.bottom;
     const key = `${w}x${h}:${winW}x${winH}:${style}:${expanded}:${this.xOffset}`;
     if (key === this._lastSizeKey) return; // no DOM write, no IPC when unchanged
     this._lastSizeKey = key;
+    this._lastSizeAt = Date.now();
     c.style.width = `${w}px`;
     c.style.height = `${h}px`;
     setNotchExpanded(winW, winH, expanded, this.xOffset);
@@ -355,6 +367,35 @@ class NomadApp {
 
   /** Re-measure after async content lands (weather, prayer, lyrics). */
   refit() { if (this.isExpanded) this.applySize(true); }
+
+  /** Content that grows after the first measure (verse/weather/lyrics
+      loading, task added, agent reply, shelf drop) used to stay clipped
+      at the stale height. Watch the scene's natural size while expanded
+      and re-fit; applySize measures at target width and dedupes by key,
+      so this cannot loop or spam IPC. Observer cost is nil when idle
+      (scene is display:none, callback guarded by isExpanded). */
+  setupRefitObserver() {
+    if (typeof ResizeObserver === "undefined") return;
+    const scene = document.getElementById("notch-scene-content");
+    if (!scene) return;
+    this._refitObserver = new ResizeObserver((entries) => {
+      if (!this.isExpanded) return;
+      // Width animates for ~380ms on expand/page switch; only a height
+      // change means content outgrew the measured pill. Debounce past
+      // the transition so refit never snaps the morph animation.
+      const h = entries[0] && entries[0].contentRect ? entries[0].contentRect.height : 0;
+      if (Math.abs(h - (this._lastSceneH || 0)) < 1) return;
+      this._lastSceneH = h;
+      clearTimeout(this._refitTimer);
+      // Wait out the 380ms morph transition started by the last
+      // applySize; content growth with no transition refits in 60ms.
+      const wait = Math.max(60, 430 - (Date.now() - (this._lastSizeAt || 0)));
+      this._refitTimer = setTimeout(() => {
+        if (this.isExpanded) this.applySize(true);
+      }, wait);
+    });
+    this._refitObserver.observe(scene);
+  }
 
   setupNavigation() {
     document.querySelectorAll(".nomad-tab-btn").forEach((btn) => {
@@ -516,13 +557,14 @@ class NomadApp {
     if (this.prayerState && this.prayerState.name) {
       const mins = Math.max(0, Math.round(this.prayerState.remainingSec / 60));
       const label = { Fajr: "Subuh", Sunrise: "Terbit", Dhuhr: "Dzuhur", Asr: "Ashar", Maghrib: "Maghrib", Isha: "Isya" }[this.prayerState.name] || this.prayerState.name;
-      lines.push(`<div class="today-line prayer-line"><span class="dot"></span>${label} ${(this.prayerState.time || "").replace(":", ".")} · ${mins} mnt lagi</div>`);
+      lines.push(`<div class="today-line prayer-line"><span class="dot"></span><span class="today-text">${label} ${(this.prayerState.time || "").replace(":", ".")} · ${mins} mnt lagi</span></div>`);
     }
     const tasks = (this.taskManager ? this.taskManager.tasks : []).filter((t) => !t.completed).slice(0, 2);
     tasks.forEach((t) => {
-      lines.push(`<div class="today-line"><span class="dot"></span>${t.dueTime ? t.dueTime + " · " : ""}${String(t.title).replace(/</g, "&lt;")}</div>`);
+      const title = String(t.title).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+      lines.push(`<div class="today-line"><span class="dot"></span><span class="today-text" title="${title}">${t.dueTime ? t.dueTime + " · " : ""}${title}</span></div>`);
     });
-    if (!lines.length) lines.push(`<div class="today-line"><span class="dot"></span>Hari ini bersih, Mr Wan.</div>`);
+    if (!lines.length) lines.push(`<div class="today-line"><span class="dot"></span><span class="today-text">Hari ini bersih, Mr Wan.</span></div>`);
     ["home-today-lines", "dash-today-lines"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.innerHTML = lines.join("");

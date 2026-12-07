@@ -291,7 +291,9 @@ export class MediaPlayer {
     const active = this.isPlaying || this.isWindowsMedia;
     const showLyrics = this.lyricsEnabled && !forceCalendar && active && hasLyrics;
     const showNoLyrics = this.lyricsEnabled && !forceCalendar && active && !hasLyrics && Boolean(this.trackKey);
-    if (cal) cal.style.display = (showLyrics || showNoLyrics) ? "none" : "";
+    // No-lyrics keeps the calendar + today lines and adds the note below
+    // them; hiding the calendar left the whole right column empty.
+    if (cal) cal.style.display = showLyrics ? "none" : "";
     if (this.dom.lyrics) this.dom.lyrics.style.display = showLyrics ? "" : "none";
     if (this.dom.noLyrics) this.dom.noLyrics.style.display = showNoLyrics ? "" : "none";
     if (window.nomadApp) window.nomadApp.refit();

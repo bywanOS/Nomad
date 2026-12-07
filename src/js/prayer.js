@@ -114,7 +114,7 @@ export class PrayerTimes {
     if (this.dom.qibla) {
       const deg = qiblaBearing(c.lat, c.lon);
       const dir = deg >= 270 && deg < 315 ? "Barat Laut" : deg >= 315 || deg < 45 ? "Utara" : deg < 135 ? "Timur" : deg < 225 ? "Selatan" : "Barat";
-      this.dom.qibla.textContent = `Kiblat ${deg}° ${dir}`;
+      this.dom.qibla.textContent = `Kiblat ${deg}°`; // direction shown in qibla row below; head label ellipsized at Capsule width
       const needle = document.getElementById("qibla-needle");
       if (needle) needle.style.transform = `rotate(${deg}deg)`;
       const degEl = document.getElementById("qibla-deg");

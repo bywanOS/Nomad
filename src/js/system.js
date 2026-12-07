@@ -124,6 +124,10 @@ export class SystemTracker {
 
     if (stats.os_name && this.dom.osInfo) this.dom.osInfo.textContent = stats.os_name;
     if (stats.hostname && this.dom.hostInfo) this.dom.hostInfo.textContent = stats.hostname;
+    // OS • host line ellipsizes in the narrow card; full text on hover.
+    if (this.dom.osInfo && this.dom.osInfo.parentElement) {
+      this.dom.osInfo.parentElement.title = [stats.os_name, stats.hostname].filter(Boolean).join(" • ");
+    }
     if (stats.uptime && this.dom.uptimeInfo) {
       this.dom.uptimeInfo.textContent = `${Math.floor(stats.uptime / 3600)}h ${Math.floor((stats.uptime % 3600) / 60)}m`;
     }
