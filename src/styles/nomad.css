@@ -46,17 +46,16 @@ button:disabled{opacity:.45;cursor:default}
 /* Idle: blocks kiri/tengah/kanan, fit-content width measured at runtime */
 .idle-bar{height:26px;display:flex;align-items:center;gap:10px;padding:0 9px;white-space:nowrap}
 .expanded .idle-bar{display:none}
-.idle-zone{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.idle-zone{display:inline-flex;align-items:center;gap:6px;min-width:0;flex:none}
+.idle-bar .pill-slot{flex:none}
+.idle-bar .pill-slot>span:last-child{white-space:nowrap;overflow:visible;text-overflow:clip}
 .idle-zone:empty{display:none}
-/* Island idle: wider Dynamic-Island pill, left/center/right slots keep
-   their separation even when a side is empty (live activity two sides).
-   Notch/Capsule idle stays tiny fit-content. */
-.style-island .idle-bar{min-width:176px;height:calc(var(--idle-h,26px) + 6px);
-  padding:0 15px;justify-content:space-between;gap:14px}
-.style-island .idle-zone:empty{display:inline-flex}
-.style-island #idle-zone-left{flex:1;justify-content:flex-start}
-.style-island #idle-zone-center{flex:none;justify-content:center}
-.style-island #idle-zone-right{flex:1;justify-content:flex-end}
+/* Island idle: taller Dynamic-Island pill, roomier padding/gap and
+   glass surface set it apart from Capsule — but still one tight
+   fit-content group. Empty zones collapse in every mode; no hollow
+   left side, focus sits in the middle of the group (v0.4.3). */
+.style-island .idle-bar{height:calc(var(--idle-h,26px) + 6px);
+  padding:0 14px;gap:12px}
 .style-capsule .idle-bar{padding:0 11px}
 .idle-time{font-size:11px;font-weight:600;color:var(--ink)}
 .idle-date{font-size:10.5px;font-weight:600;color:var(--muted)}

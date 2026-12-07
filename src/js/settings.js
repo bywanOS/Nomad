@@ -316,7 +316,7 @@ export class SettingsManager {
     const previewLabel = { none: "", time: formatIdleTime(new Date(), this.settings.timeFormat), date: "Mon 7", prayer: "Maghrib 42m", pomodoro: "25:00", music: "♪ ▂▅▃", agent: "Wanna", glyph: "◉" };
     IDLE_POSITIONS.forEach((pos) => {
       const el = document.getElementById(`idle-preview-${pos}`);
-      if (el) el.textContent = previewLabel[this.settings.idleLayout[pos]] || "";
+      if (el) { el.textContent = previewLabel[this.settings.idleLayout[pos]] || ""; el.hidden = !el.textContent; }
     });
     if (this.dom.styleSeg) {
       this.dom.styleSeg.querySelectorAll("button").forEach((b) => {

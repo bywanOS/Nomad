@@ -40,6 +40,8 @@ class NomadApp {
     this.prayerState = null;
     this.pomoRunning = false;
     this.agentProcessing = false;
+    this.agentDone = false;
+    this.agentDoneTimeout = null;
     this.currentBattery = { percentage: 100, is_charging: true, has_battery: true };
     this.currentWifi = { connected: true, signal: 75, level: 3 };
 
@@ -83,7 +85,18 @@ class NomadApp {
     this.wanna = new WannaAgent({
       taskManager: this.taskManager,
       showToast: (m) => this.showToast(m),
-      onProcessing: (busy) => { this.agentProcessing = busy; this.renderIdle(); }
+      onProcessing: (busy) => {
+        const wasBusy = this.agentProcessing;
+        this.agentProcessing = busy;
+        clearTimeout(this.agentDoneTimeout);
+        if (busy) this.agentDone = false;
+        else if (wasBusy) {
+          // Transient "Wanna selesai" focus in the idle group, 4s.
+          this.agentDone = true;
+          this.agentDoneTimeout = setTimeout(() => { this.agentDone = false; this.renderIdle(); }, 4000);
+        }
+        this.renderIdle();
+      }
     });
     this.mediaPlayer = new MediaPlayer({
       onStateChange: (s) => {
@@ -217,26 +230,22 @@ class NomadApp {
   }
 
 
-  /** Idle blocks kiri/tengah/kanan (Poni). Kejadian mendesak mengambil
-      tengah sementara; blok lain tetap di posisinya, tidak numpuk. */
+  /** Idle = satu grup rapat fit-content (koreksi Mr Wan 21:40 WIB).
+      Posisi kiri/tengah/kanan dari Settings dihormati sebagai URUTAN,
+      kolom kosong tidak menyisakan ruang. Fokus kejadian (agent >
+      pomodoro > shalat <=60m > musik main) selalu di TENGAH grup;
+      jam jadi pengapit, tidak menggeser fokus ke samping. */
   renderIdle() {
     if (!this.dom.container || this.isExpanded) return;
     const s = this.settings ? this.settings.settings : {};
     const layout = { left: "none", center: "time", right: "glyph", ...(s.idleLayout || {}) };
     if (s.standby) { layout.left = "none"; layout.center = "time"; layout.right = "glyph"; }
 
-    // Event priority: agent > pomodoro > prayer (<=60m). Music is a
-    // configured block, shown only while playing.
-    let event = null;
-    if (!s.standby && this.agentProcessing) event = "agent";
-    else if (!s.standby && this.pomoRunning) event = "pomodoro";
-    else if (!s.standby && this.prayerCountdown !== false && this.prayerState && this.prayerState.remainingSec <= 3600) event = "prayer";
-
-    const placed = { ...layout };
-    if (event) {
-      ["left", "right"].forEach((pos) => { if (placed[pos] === event) placed[pos] = "none"; });
-      placed.center = event;
-    }
+    let focus = null;
+    if (!s.standby && (this.agentProcessing || this.agentDone)) focus = "agent";
+    else if (!s.standby && this.pomoRunning) focus = "pomodoro";
+    else if (!s.standby && this.prayerCountdown !== false && this.prayerState && this.prayerState.remainingSec <= 3600) focus = "prayer";
+    else if (!s.standby && this.mediaState.playing) focus = "music";
 
     const blockEls = {
       time: this.dom.idleTime,
@@ -250,7 +259,7 @@ class NomadApp {
     const visible = (id) => {
       if (id === "music") return this.mediaState.playing;
       if (id === "pomodoro") return this.pomoRunning;
-      if (id === "agent") return this.agentProcessing;
+      if (id === "agent") return this.agentProcessing || this.agentDone;
       if (id === "prayer") return Boolean(this.prayerState);
       return true;
     };
@@ -261,17 +270,55 @@ class NomadApp {
       const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
       this.dom.idleDate.textContent = `${days[now.getDay()]} ${now.getDate()}`;
     }
+    const agentText = document.getElementById("pill-agent-text");
+    if (agentText) agentText.textContent = this.agentDone && !this.agentProcessing ? "Wanna selesai ✓" : "Wanna mikir…";
+
+    // Configured blocks in left->center->right order, visible only.
+    const order = [];
+    ["left", "center", "right"].forEach((pos) => {
+      const id = layout[pos];
+      if (id && id !== "none" && blockEls[id] && visible(id) && !order.includes(id)) order.push(id);
+    });
+    // Focus moves to the middle of the group; other blocks keep order.
+    if (focus) {
+      const rest = order.filter((id) => id !== focus);
+      const mid = Math.floor(rest.length / 2);
+      rest.splice(mid, 0, focus);
+      order.length = 0;
+      order.push(...rest);
+    }
+    if (!order.length) order.push("time");
+
+    // Distribute: focus (or middle block) in center zone, flanks beside
+    // it. Empty zones render display:none, so no hollow space remains.
+    const zones = { left: [], center: [], right: [] };
+    if (focus) {
+      const i = order.indexOf(focus);
+      zones.left = order.slice(0, i);
+      zones.center = [focus];
+      zones.right = order.slice(i + 1);
+    } else if (order.length === 1) {
+      zones.center = order;
+    } else if (order.length === 2) {
+      zones.left = [order[0]];
+      zones.right = [order[1]];
+    } else {
+      zones.left = [order[0]];
+      zones.center = order.slice(1, -1);
+      zones.right = [order[order.length - 1]];
+    }
 
     const used = new Set();
     ["left", "center", "right"].forEach((pos) => {
       const zone = this.dom.idleZones[pos];
-      const id = placed[pos];
-      const el = blockEls[id];
-      if (zone && el && id !== "none" && visible(id) && !used.has(id)) {
+      if (!zone) return;
+      zones[pos].forEach((id) => {
+        const el = blockEls[id];
+        if (!el || used.has(id)) return;
         el.hidden = false;
-        if (el.parentElement !== zone) zone.appendChild(el);
+        zone.appendChild(el); // append in order, also reorders in place
         used.add(id);
-      }
+      });
     });
     // Everything not placed returns to the hidden pool.
     Object.entries(blockEls).forEach(([id, el]) => {
@@ -622,6 +669,18 @@ class NomadApp {
       this.mediaState = { playing: true, title: "Mock Song", artist: "Mock Artist" };
       if (this.mediaPlayer) this.mediaPlayer.mockPlaying();
     }
+    if (q.get("mock") === "pomodoro") {
+      this.pomoRunning = true;
+      const pt = document.getElementById("pill-pomo-time");
+      if (pt) pt.textContent = "18:24";
+    }
+    if (q.get("mock") === "agent") this.agentProcessing = true;
+    if (q.get("mock") === "agent-done") this.agentDone = true;
+    if (q.get("mock") === "music-pause") {
+      this.mediaState = { playing: false, title: "Mock Song", artist: "Mock Artist" };
+    }
+    if (q.get("mock") === "away") this.dom.container.classList.add("away");
+    if (q.get("mock") === "standby" && this.settings) this.settings.settings.standby = true;
     if (q.get("mock") === "prayer") {
       this.prayerState = { name: "Maghrib", time: "18.12", remainingSec: 2520 };
       const pt = document.getElementById("pill-prayer-text");
