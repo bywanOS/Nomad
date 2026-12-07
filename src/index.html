@@ -49,7 +49,7 @@
         <div class="top-right">
           <button id="btn-gear" class="icon-btn" title="Settings"><span data-icon="gear" data-icon-size="13"></span></button>
           <span class="top-glyph-slot" data-glyph-slot></span>
-          <button id="btn-close-app" class="icon-btn" title="Tutup Nomad">✕</button>
+          <button id="btn-close-app" class="icon-btn" title="Tutup Nomad" aria-label="Tutup Nomad"><span class="btn-icon" data-icon="x" data-icon-size="13"></span></button>
         </div>
       </div>
 
@@ -112,11 +112,11 @@
               <div id="dash-today-lines" style="display:flex;flex-direction:column;gap:4px;margin-top:6px"></div>
             </div>
             <div class="card toggles-card">
-              <div class="card-head"><span>QUICK TOGGLES</span></div>
+              <div class="card-head"><span class="btn-icon" data-icon="faders" data-icon-size="12"></span><span>QUICK TOGGLES</span></div>
               <div class="toggle-row">
-                <button id="btn-dash-awake" class="toggle-btn" title="Cegah PC tidur">Keep awake</button>
-                <button id="btn-dash-lock" class="toggle-btn" title="Kunci PC">Lock</button>
-                <button id="btn-dash-clip" class="toggle-btn" title="Screenshot / snip">Snip</button>
+                <button id="btn-dash-awake" class="toggle-btn" title="Cegah PC tidur"><span class="btn-icon" data-icon="coffee" data-icon-size="13"></span>Keep awake</button>
+                <button id="btn-dash-lock" class="toggle-btn" title="Kunci PC"><span class="btn-icon" data-icon="lock" data-icon-size="13"></span>Lock</button>
+                <button id="btn-dash-clip" class="toggle-btn" title="Screenshot / snip"><span class="btn-icon" data-icon="scissors" data-icon-size="13"></span>Snip</button>
               </div>
               <div class="card-sub" id="dash-toggle-status"></div>
             </div>
@@ -127,7 +127,7 @@
         <section id="scene-tasks" class="scene-pane">
           <div class="tasks-layout">
             <div class="card tasks-main">
-              <div class="card-head"><span>TODAY TASKS</span>
+              <div class="card-head"><span class="btn-icon" data-icon="list-checks" data-icon-size="12"></span><span>TODAY TASKS</span>
                 <span class="task-filter-group">
                   <button class="task-filter-btn active" data-filter="all">Semua</button>
                   <button class="task-filter-btn" data-filter="pending">Pending</button>
@@ -149,12 +149,12 @@
               <div class="tasks-actions">
                 <input type="time" id="task-time-input" class="time-input" title="Jam deadline" />
                 <button id="task-priority-toggle" class="priority-cycle-btn priority-medium" type="button" data-priority="medium"><span class="p-dot"></span><span class="p-label">Medium</span></button>
-                <button id="btn-add-task" class="mini-btn accent" type="button">+ Tambah</button>
+                <button id="btn-add-task" class="mini-btn accent" type="button"><span class="btn-icon" data-icon="plus" data-icon-size="13"></span>Tambah</button>
               </div>
               <div class="tasks-actions">
-                <button id="btn-task-ai-shortcut" class="mini-btn" type="button" title="Suruh Wanna catat to-do">Wanna</button>
-                <button id="btn-open-workspace" class="mini-btn" type="button">Workspace</button>
-                <button id="btn-clear-completed" class="mini-btn" type="button">Bersihkan Done</button>
+                <button id="btn-task-ai-shortcut" class="mini-btn" type="button" title="Suruh Wanna catat to-do"><span class="btn-icon" data-icon="cat" data-icon-size="13"></span>Wanna</button>
+                <button id="btn-open-workspace" class="mini-btn" type="button"><span class="btn-icon" data-icon="squares-four" data-icon-size="13"></span>Workspace</button>
+                <button id="btn-clear-completed" class="mini-btn" type="button"><span class="btn-icon" data-icon="check-circle" data-icon-size="13"></span>Bersihkan Done</button>
               </div>
             </div>
           </div>
@@ -164,22 +164,22 @@
         <section id="scene-notes" class="scene-pane">
           <div class="notes-layout">
             <div class="card notes-index">
-              <div class="card-head"><span>CATATAN</span><button id="btn-new-note" class="mini-btn accent" type="button">+ Baru</button></div>
+              <div class="card-head"><span class="btn-icon" data-icon="note-pencil" data-icon-size="12"></span><span>CATATAN</span><button id="btn-new-note" class="mini-btn accent" type="button"><span class="btn-icon" data-icon="plus" data-icon-size="13"></span>Baru</button></div>
               <input id="note-search-input" class="text-input" type="text" placeholder="Cari catatan…" />
               <div id="notes-list-container" class="notes-list"></div>
-              <div class="card-head" style="margin:2px 0 0"><span>CLIPBOARD</span></div>
+              <div class="card-head" style="margin:2px 0 0"><span class="btn-icon" data-icon="clipboard" data-icon-size="12"></span><span>CLIPBOARD</span></div>
               <div id="clip-strip" class="clip-strip"></div>
             </div>
             <div class="card notes-editor">
               <div class="notes-toolbar">
                 <button class="mini-btn" id="btn-note-bold"><b>B</b></button>
-                <button class="mini-btn" id="btn-note-bullet">• List</button>
-                <button class="mini-btn" id="btn-note-task">Checklist</button>
-                <button class="mini-btn" id="btn-note-time">Waktu</button>
+                <button class="mini-btn" id="btn-note-bullet"><span class="btn-icon" data-icon="list-bullets" data-icon-size="13"></span>List</button>
+                <button class="mini-btn" id="btn-note-task"><span class="btn-icon" data-icon="list-checks" data-icon-size="13"></span>Checklist</button>
+                <button class="mini-btn" id="btn-note-time"><span class="btn-icon" data-icon="clock" data-icon-size="13"></span>Waktu</button>
                 <span class="spacer"></span>
-                <button class="mini-btn" id="btn-ai-convert-task">Jadikan Task</button>
-                <button class="mini-btn" id="btn-copy-note">Salin</button>
-                <button class="mini-btn danger" id="btn-del-note">Hapus</button>
+                <button class="mini-btn" id="btn-ai-convert-task"><span class="btn-icon" data-icon="todo" data-icon-size="13"></span>Jadikan Task</button>
+                <button class="mini-btn" id="btn-copy-note"><span class="btn-icon" data-icon="copy" data-icon-size="13"></span>Salin</button>
+                <button class="mini-btn danger" id="btn-del-note"><span class="btn-icon" data-icon="trash" data-icon-size="13"></span>Hapus</button>
               </div>
               <textarea id="note-content-input" class="note-textarea" placeholder="Tulis ide cepat, catatan harian, link…"></textarea>
               <div class="notes-footer"><span id="note-stats">0 kata</span><span id="note-save-status">Tersimpan otomatis ●</span></div>
@@ -196,9 +196,9 @@
               <div class="card-sub">atau klik untuk pilih file</div>
             </div>
             <div class="card shelf-main">
-              <div class="card-head"><span>SHELF</span><span id="shelf-count" class="card-sub">0 file</span>
+              <div class="card-head"><span class="btn-icon" data-icon="folder-open" data-icon-size="12"></span><span>SHELF</span><span id="shelf-count" class="card-sub">0 file</span>
                 <span class="spacer"></span>
-                <button id="btn-shelf-clear" class="mini-btn danger">Kosongkan</button>
+                <button id="btn-shelf-clear" class="mini-btn danger"><span class="btn-icon" data-icon="trash" data-icon-size="13"></span>Kosongkan</button>
               </div>
               <div id="shelf-empty" class="card-sub">Belum ada file. Drop file dari Explorer, nanti nongkrong di sini.</div>
               <div id="shelf-list" class="shelf-list"></div>
@@ -210,7 +210,7 @@
         <section id="scene-islamic" class="scene-pane">
           <div class="islamic-layout">
             <div class="card prayer-hero">
-              <div class="card-head"><span>JADWAL SHALAT</span><span id="prayer-city-name" class="card-sub">Depok • Kemenag</span></div>
+              <div class="card-head"><span class="btn-icon" data-icon="mosque" data-icon-size="12"></span><span>JADWAL SHALAT</span><span id="prayer-city-name" class="card-sub">Depok • Kemenag</span></div>
               <div id="prayer-next-name" class="prayer-next">Memuat jadwal Kemenag…</div>
               <div id="prayer-countdown" class="prayer-countdown">--:--:--</div>
               <div class="bar-track"><div id="prayer-timeline-fill" class="bar-fill prayer"></div></div>
@@ -218,7 +218,7 @@
               <div class="verse"><span id="islamic-verse"></span> <span id="islamic-verse-ref" class="verse-ref"></span></div>
             </div>
             <div class="card">
-              <div class="card-head"><span>WAKTU HARI INI</span><span id="prayer-qibla-label" class="card-sub">Kiblat —</span></div>
+              <div class="card-head"><span class="btn-icon" data-icon="clock" data-icon-size="12"></span><span>WAKTU HARI INI</span><span id="prayer-qibla-label" class="card-sub">Kiblat —</span></div>
               <div class="prayer-grid">
                 <div class="prayer-card" data-prayer="Fajr"><span>Subuh</span><b id="prayer-time-fajr">--:--</b></div>
                 <div class="prayer-card" data-prayer="Sunrise"><span>Terbit</span><b id="prayer-time-sunrise">--:--</b></div>
@@ -252,9 +252,9 @@
               <div class="water-amount"><span id="water-taken">0</span><span class="card-sub"> / <span id="water-goal">2000</span> mL</span></div>
               <div class="bar-track"><div id="water-fill" class="bar-fill water"></div></div>
               <div class="toggle-row">
-                <button id="btn-water-250" class="toggle-btn">+250 mL</button>
-                <button id="btn-water-refill" class="toggle-btn">Refill 500</button>
-                <button id="btn-water-reset" class="toggle-btn">Reset</button>
+                <button id="btn-water-250" class="toggle-btn"><span class="btn-icon" data-icon="drop" data-icon-size="13"></span>+250 mL</button>
+                <button id="btn-water-refill" class="toggle-btn"><span class="btn-icon" data-icon="arrows-clockwise" data-icon-size="13"></span>Refill 500</button>
+                <button id="btn-water-reset" class="toggle-btn" title="Reset air minum hari ini" aria-label="Reset air minum hari ini"><span class="btn-icon" data-icon="arrow-counter-clockwise" data-icon-size="13"></span></button>
               </div>
               <div class="card-sub" id="water-sub">Target 2L hari ini, Mr Wan.</div>
             </div>
@@ -276,8 +276,8 @@
                   <div class="pomo-dots"><span id="dot-1" class="pomo-dot filled"></span><span id="dot-2" class="pomo-dot"></span><span id="dot-3" class="pomo-dot"></span><span id="dot-4" class="pomo-dot"></span></div>
                   <div class="toggle-row">
                     <button id="btn-pomo-toggle" class="toggle-btn accent"><svg id="pomo-btn-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg><span id="pomo-btn-text">Start Focus</span></button>
-                    <button id="btn-pomo-reset" class="toggle-btn">Reset</button>
-                    <button id="btn-pomo-skip" class="toggle-btn">Skip</button>
+                    <button id="btn-pomo-reset" class="toggle-btn"><span class="btn-icon" data-icon="arrow-counter-clockwise" data-icon-size="13"></span>Reset</button>
+                    <button id="btn-pomo-skip" class="toggle-btn" title="Skip sesi pomodoro" aria-label="Skip sesi pomodoro"><span class="btn-icon" data-icon="skip-forward" data-icon-size="13"></span></button>
                   </div>
                 </div>
               </div>
@@ -289,18 +289,18 @@
         <section id="scene-system" class="scene-pane">
           <div class="system-grid">
             <div class="card sys-card">
-              <div class="card-head"><span>CPU</span><span class="card-head-right" id="sys-cores-count">— cores</span></div>
+              <div class="card-head"><span class="btn-icon" data-icon="system" data-icon-size="12"></span><span>CPU</span><span class="card-head-right" id="sys-cores-count">— cores</span></div>
               <div class="sys-big" id="sys-cpu-percent">--%</div>
               <canvas id="sys-cpu-sparkline" width="150" height="30"></canvas>
             </div>
             <div class="card sys-card">
-              <div class="card-head"><span>RAM</span></div>
+              <div class="card-head"><span class="btn-icon" data-icon="memory" data-icon-size="12"></span><span>RAM</span></div>
               <div class="sys-big" id="sys-ram-percent">--%</div>
               <canvas id="sys-ram-sparkline" width="150" height="30"></canvas>
               <div class="card-sub" id="sys-ram-usage-text">— / — GB</div>
             </div>
             <div class="card sys-card">
-              <div class="card-head"><span>DISK C:</span></div>
+              <div class="card-head"><span class="btn-icon" data-icon="hard-drives" data-icon-size="12"></span><span>DISK C:</span></div>
               <div class="ring-row">
                 <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15.5" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="4"/><circle id="sys-disk-ring" cx="20" cy="20" r="15.5" fill="none" stroke="#a9a9ae" stroke-width="4" stroke-linecap="round" transform="rotate(-90 20 20)"/></svg>
                 <div><div class="sys-big small" id="sys-disk-percent">--%</div><div class="card-sub" id="sys-disk-sub">— GB free</div></div>
@@ -308,7 +308,7 @@
               <div class="bar-track"><div id="sys-disk-bar" class="bar-fill"></div></div>
             </div>
             <div class="card sys-card">
-              <div class="card-head"><span>BATERAI</span></div>
+              <div class="card-head"><span class="btn-icon" data-icon="battery-full" data-icon-size="12"></span><span>BATERAI</span></div>
               <div class="ring-row">
                 <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15.5" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="4"/><circle id="sys-battery-ring" cx="20" cy="20" r="15.5" fill="none" stroke="#f2f2f3" stroke-width="4" stroke-linecap="round" transform="rotate(-90 20 20)"/></svg>
                 <div class="card-sub strong" id="sys-battery-info">—</div>
@@ -327,7 +327,7 @@
               <div class="agent-name">Wanna</div>
               <div class="card-sub"><span class="agent-dot"></span> Siap bantu, Mr Wan</div>
               <div id="agent-holo" class="holo-typing" hidden>&gt; typing...</div>
-              <button id="btn-agent-settings" class="mini-btn">Gemini API Key</button>
+              <button id="btn-agent-settings" class="mini-btn"><span class="btn-icon" data-icon="key" data-icon-size="13"></span>Gemini API Key</button>
             </div>
             <div class="card agent-chat">
               <div class="agent-chips">
@@ -343,7 +343,7 @@
               </div>
               <div class="agent-input-row">
                 <input id="agent-prompt-input" type="text" class="text-input" placeholder="Ketik perintah atau tugas santai…" />
-                <button id="btn-agent-send" class="mini-btn accent">Kirim</button>
+                <button id="btn-agent-send" class="mini-btn accent"><span class="btn-icon" data-icon="paper-plane-right" data-icon-size="13"></span>Kirim</button>
               </div>
             </div>
           </div>
@@ -354,18 +354,18 @@
           <div class="settings-layout">
             <div class="card settings-side">
               <div class="side-title">NOMAD</div>
-              <button class="set-tab active" data-setpane="tampilan">Tampilan</button>
-              <button class="set-tab" data-setpane="idle">Idle</button>
-              <button class="set-tab" data-setpane="modul">Modul</button>
-              <button class="set-tab" data-setpane="musik">Musik</button>
-              <button class="set-tab" data-setpane="shalat">Shalat</button>
-              <button class="set-tab" data-setpane="kesehatan">Kesehatan</button>
-              <button class="set-tab" data-setpane="agent">Agent</button>
-              <button class="set-tab" data-setpane="sistem">Sistem</button>
-              <button class="set-tab" data-setpane="umum">Umum</button>
+              <button class="set-tab active" data-setpane="tampilan"><span class="btn-icon" data-icon="palette" data-icon-size="13"></span><span>Tampilan</span></button>
+              <button class="set-tab" data-setpane="idle"><span class="btn-icon" data-icon="moon-stars" data-icon-size="13"></span><span>Idle</span></button>
+              <button class="set-tab" data-setpane="modul"><span class="btn-icon" data-icon="squares-four" data-icon-size="13"></span><span>Modul</span></button>
+              <button class="set-tab" data-setpane="musik"><span class="btn-icon" data-icon="music-notes" data-icon-size="13"></span><span>Musik</span></button>
+              <button class="set-tab" data-setpane="shalat"><span class="btn-icon" data-icon="mosque" data-icon-size="13"></span><span>Shalat</span></button>
+              <button class="set-tab" data-setpane="kesehatan"><span class="btn-icon" data-icon="heartbeat" data-icon-size="13"></span><span>Kesehatan</span></button>
+              <button class="set-tab" data-setpane="agent"><span class="btn-icon" data-icon="robot" data-icon-size="13"></span><span>Agent</span></button>
+              <button class="set-tab" data-setpane="sistem"><span class="btn-icon" data-icon="system" data-icon-size="13"></span><span>Sistem</span></button>
+              <button class="set-tab" data-setpane="umum"><span class="btn-icon" data-icon="sliders-horizontal" data-icon-size="13"></span><span>Umum</span></button>
               <div class="side-foot">
-                <div class="side-ver" id="setting-app-version">Nomad v0.4.3</div>
-                <button id="btn-check-update" class="mini-btn accent side-update">Cek update</button>
+                <div class="side-ver" id="setting-app-version">Nomad v0.4.4</div>
+                <button id="btn-check-update" class="mini-btn accent side-update"><span class="btn-icon" data-icon="download-simple" data-icon-size="13"></span><span id="btn-update-label">Cek update</span></button>
                 <div id="setting-update-status" class="card-sub"></div>
               </div>
             </div>
@@ -375,13 +375,14 @@
                 <div id="setting-style-seg" class="seg">
                   <button data-style="notch">Notch</button><button data-style="capsule">Capsule</button><button data-style="island">Island</button>
                 </div>
-                <label class="set-row"><span>Posisi pill</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="arrows-left-right" data-icon-size="12"></span>Posisi pill</span>
                   <select id="setting-position" class="select"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label>
                 <div class="card-head"><span>TEMA</span></div>
                 <div id="setting-theme-grid" class="theme-grid"></div>
-                <label class="set-row"><span>Aksen warna</span><input type="color" id="setting-accent" class="color-input" value="#93ff92" /></label>
-                <label class="set-row"><span>Radius pill <b id="setting-radius-val">15px</b></span><input type="range" id="setting-radius" min="8" max="24" step="1" class="range" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="paint-brush" data-icon-size="12"></span>Aksen warna</span><input type="color" id="setting-accent" class="color-input" value="#93ff92" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="corners-out" data-icon-size="12"></span>Radius pill <b id="setting-radius-val">15px</b></span><input type="range" id="setting-radius" min="8" max="24" step="1" class="range" /></label>
                 <label class="set-row"><span>Tinggi idle <b id="setting-idle-size-val">26px</b></span><input type="range" id="setting-idle-size" min="22" max="34" step="1" class="range" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="eye" data-icon-size="12"></span>Transparansi kaca Island <b id="setting-glass-val">6%</b></span><input type="range" id="setting-glass" min="0" max="30" step="1" class="range" title="0% = paling pekat, 30% = paling tembus" /></label>
               </div>
               <div class="set-pane" id="setpane-idle">
                 <div class="card-head"><span>FORMAT JAM</span></div>
@@ -396,10 +397,10 @@
                 <label class="set-row"><span>Tengah</span><select id="setting-idle-center" class="select idle-pos-select" data-pos="center"></select></label>
                 <label class="set-row"><span>Kanan</span><select id="setting-idle-right" class="select idle-pos-select" data-pos="right"></select></label>
                 <div class="idle-preview"><span class="idle-preview-pill"><span id="idle-preview-left"></span><span id="idle-preview-center">19.59</span><span id="idle-preview-right"></span></span><span class="card-sub">Pratinjau idle</span></div>
-                <label class="set-row"><span>Hover delay buka <b id="setting-hover-val">110ms</b></span><input type="range" id="setting-hover-delay" min="0" max="600" step="10" class="range" /></label>
-                <label class="set-row"><span>Away: ciut jadi garis</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="clock" data-icon-size="12"></span>Hover delay buka <b id="setting-hover-val">110ms</b></span><input type="range" id="setting-hover-delay" min="0" max="600" step="10" class="range" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="moon-stars" data-icon-size="12"></span>Away: ciut jadi garis</span>
                   <select id="setting-away" class="select"><option value="0">Mati</option><option value="30">30 detik</option><option value="60">1 menit</option><option value="300">5 menit</option></select></label>
-                <label class="set-row"><span>Standby (pill cuma jam + glyph)</span><input type="checkbox" id="setting-standby" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="power" data-icon-size="12"></span>Standby (pill cuma jam + glyph)</span><input type="checkbox" id="setting-standby" class="switch" /></label>
               </div>
               <div class="set-pane" id="setpane-modul">
                 <div class="card-head"><span>HALAMAN DI NAV</span></div>
@@ -409,76 +410,76 @@
               </div>
               <div class="set-pane" id="setpane-musik">
                 <div class="card-head"><span>MUSIK</span></div>
-                <label class="set-row"><span>Wave biru saat main</span><input type="checkbox" id="setting-music-wave" class="switch" /></label>
-                <label class="set-row"><span>Lirik tersinkron (LRCLIB)</span><input type="checkbox" id="setting-music-lyrics" class="switch" /></label>
-                <label class="set-row"><span>HUD volume</span><input type="checkbox" id="setting-music-hud" class="switch" /></label>
-                <label class="set-row"><span>Volume sistem <b id="setting-volume-val">–</b></span><input type="range" id="setting-volume" min="0" max="100" step="1" class="range" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="music-notes" data-icon-size="12"></span>Wave biru saat main</span><input type="checkbox" id="setting-music-wave" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="note-pencil" data-icon-size="12"></span>Lirik tersinkron (LRCLIB)</span><input type="checkbox" id="setting-music-lyrics" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="speaker-high" data-icon-size="12"></span>HUD volume</span><input type="checkbox" id="setting-music-hud" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="speaker-high" data-icon-size="12"></span>Volume sistem <b id="setting-volume-val">–</b></span><input type="range" id="setting-volume" min="0" max="100" step="1" class="range" /></label>
                 <div class="card-sub">Cover asli dan wave audio-reaktif belum bisa: Windows SMTC tidak memberi thumbnail/PCM ke Nomad.</div>
-                <label class="set-row"><span>Kecerahan layar <b id="setting-brightness-val">–</b></span><input type="range" id="setting-brightness" min="10" max="100" step="1" class="range" /></label>
-                <div class="set-row"><span>Kontrol media</span><span><button id="btn-set-prev" class="mini-btn">Prev</button> <button id="btn-set-play" class="mini-btn">Play/Pause</button> <button id="btn-set-next" class="mini-btn">Next</button></span></div>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="sun" data-icon-size="12"></span>Kecerahan layar <b id="setting-brightness-val">–</b></span><input type="range" id="setting-brightness" min="10" max="100" step="1" class="range" /></label>
+                <div class="set-row"><span class="row-label"><span class="btn-icon" data-icon="music-notes" data-icon-size="12"></span>Kontrol media</span><span><button id="btn-set-prev" class="mini-btn" title="Lagu sebelumnya" aria-label="Lagu sebelumnya"><span class="btn-icon" data-icon="skip-back" data-icon-size="13"></span></button> <button id="btn-set-play" class="mini-btn" title="Play / Pause" aria-label="Play / Pause"><span class="btn-icon" data-icon="play-pause" data-icon-size="13"></span></button> <button id="btn-set-next" class="mini-btn" title="Lagu berikutnya" aria-label="Lagu berikutnya"><span class="btn-icon" data-icon="skip-forward" data-icon-size="13"></span></button></span></div>
               </div>
               <div class="set-pane" id="setpane-shalat">
                 <div class="card-head"><span>SHALAT</span></div>
-                <label class="set-row"><span>Kota</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="map-pin" data-icon-size="12"></span>Kota</span>
                   <select id="setting-prayer-city" class="select">
                     <option>Depok</option><option>Jakarta</option><option>Bogor</option><option>Tangerang</option><option>Bekasi</option><option>Bandung</option><option>Surabaya</option><option>Yogyakarta</option><option>Semarang</option><option>Medan</option><option>Palembang</option><option>Batam</option><option>Makassar</option><option>Denpasar</option>
                   </select></label>
-                <label class="set-row"><span>Metode hitung</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="compass" data-icon-size="12"></span>Metode hitung</span>
                   <select id="setting-prayer-method" class="select">
                     <option value="kemenag">Kemenag RI (MyQuran)</option><option value="20">Kemenag (Aladhan)</option>
                     <option value="3">Muslim World League</option><option value="2">ISNA</option><option value="5">Mesir</option><option value="4">Makkah</option>
                   </select></label>
-                <label class="set-row"><span>Suara pengingat adzan</span><input type="checkbox" id="setting-prayer-sound" class="switch" /></label>
-                <label class="set-row"><span>Countdown shalat di idle</span><input type="checkbox" id="setting-prayer-countdown" class="switch" /></label>
-                <label class="set-row"><span>Ingatkan sebelum adzan</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="bell" data-icon-size="12"></span>Suara pengingat adzan</span><input type="checkbox" id="setting-prayer-sound" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="timer" data-icon-size="12"></span>Countdown shalat di idle</span><input type="checkbox" id="setting-prayer-countdown" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="bell" data-icon-size="12"></span>Ingatkan sebelum adzan</span>
                   <select id="setting-prayer-remind" class="select"><option value="0">Pas adzan</option><option value="5">5 menit</option><option value="10">10 menit</option><option value="15">15 menit</option></select></label>
-                <label class="set-row"><span>Ayat harian di halaman Islamic</span><input type="checkbox" id="setting-show-verse" class="switch" /></label>
-                <label class="set-row"><span>Kompas kiblat</span><input type="checkbox" id="setting-show-qibla" class="switch" /></label>
-                <label class="set-row"><span>Tanggal Hijriah</span><input type="checkbox" id="setting-show-hijri" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="book-open" data-icon-size="12"></span>Ayat harian di halaman Islamic</span><input type="checkbox" id="setting-show-verse" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="compass" data-icon-size="12"></span>Kompas kiblat</span><input type="checkbox" id="setting-show-qibla" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="calendar-blank" data-icon-size="12"></span>Tanggal Hijriah</span><input type="checkbox" id="setting-show-hijri" class="switch" /></label>
               </div>
               <div class="set-pane" id="setpane-kesehatan">
                 <div class="card-head"><span>AIR MINUM</span></div>
-                <label class="set-row"><span>Target harian</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="drop" data-icon-size="12"></span>Target harian</span>
                   <select id="setting-water-goal" class="select"><option value="1500">1.500 mL</option><option value="2000">2.000 mL</option><option value="2500">2.500 mL</option><option value="3000">3.000 mL</option></select></label>
-                <label class="set-row"><span>Interval pengingat</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="clock" data-icon-size="12"></span>Interval pengingat</span>
                   <select id="setting-water-interval" class="select"><option value="30">30 menit</option><option value="45">45 menit</option><option value="60">60 menit</option><option value="90">90 menit</option></select></label>
                 <div class="card-head"><span>POMODORO</span></div>
-                <label class="set-row"><span>Fokus</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="target" data-icon-size="12"></span>Fokus</span>
                   <select id="setting-pomo-focus" class="select"><option value="15">15 menit</option><option value="25">25 menit</option><option value="50">50 menit</option></select></label>
-                <label class="set-row"><span>Istirahat</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="coffee" data-icon-size="12"></span>Istirahat</span>
                   <select id="setting-pomo-break" class="select"><option value="5">5 menit</option><option value="10">10 menit</option><option value="15">15 menit</option></select></label>
-                <label class="set-row"><span>Ukuran botol</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="drop" data-icon-size="12"></span>Ukuran botol</span>
                   <select id="setting-bottle-size" class="select"><option value="350">350 mL</option><option value="500">500 mL</option><option value="750">750 mL</option><option value="1000">1.000 mL</option></select></label>
-                <label class="set-row"><span>Suara selesai pomodoro</span><input type="checkbox" id="setting-pomo-sound" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="bell" data-icon-size="12"></span>Suara selesai pomodoro</span><input type="checkbox" id="setting-pomo-sound" class="switch" /></label>
               </div>
               <div class="set-pane" id="setpane-agent">
                 <div class="card-head"><span>AGENT DI PILL</span></div>
-                <label class="set-row"><span>Persona</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="robot" data-icon-size="12"></span>Persona</span>
                   <select id="setting-agent-persona" class="select"><option value="wanna">Wanna (desain)</option><option value="allfaa">ALLFAA (konten)</option></select></label>
-                <label class="set-row"><span>Status agent di pill ciut</span><input type="checkbox" id="setting-agent-status" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="eye" data-icon-size="12"></span>Status agent di pill ciut</span><input type="checkbox" id="setting-agent-status" class="switch" /></label>
                 <label class="set-row col"><span>Gemini API Key</span><input id="setting-gemini-key" type="password" class="text-input" placeholder="AIzaSy…" /></label>
                 <div class="card-sub">Chat lokal pakai Gemini + persona. Sambungan Talk menyusul, belum dipalsukan di sini.</div>
-                <label class="set-row"><span>Chip prompt cepat</span><input type="checkbox" id="setting-agent-chips" class="switch" /></label>
-                <div class="set-row"><span>Ingatan chat lokal</span><button id="btn-clear-memory" class="mini-btn">Hapus ingatan</button></div>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="lightning" data-icon-size="12"></span>Chip prompt cepat</span><input type="checkbox" id="setting-agent-chips" class="switch" /></label>
+                <div class="set-row"><span class="row-label"><span class="btn-icon" data-icon="note-pencil" data-icon-size="12"></span>Ingatan chat lokal</span><button id="btn-clear-memory" class="mini-btn"><span class="btn-icon" data-icon="trash" data-icon-size="13"></span>Hapus ingatan</button></div>
               </div>
               <div class="set-pane" id="setpane-sistem">
                 <div class="card-head"><span>SISTEM</span></div>
-                <label class="set-row"><span>Autostart Windows</span><input type="checkbox" id="setting-autostart" class="switch" /></label>
-                <label class="set-row"><span>Selalu di atas</span><input type="checkbox" id="setting-always-top" class="switch" /></label>
-                <label class="set-row"><span>Click-through saat ciut</span><input type="checkbox" id="setting-click-through" class="switch" /></label>
-                <label class="set-row"><span>Trim memory saat ciut</span><input type="checkbox" id="setting-trim" class="switch" /></label>
-                <label class="set-row"><span>Scroll / swipe ganti halaman</span><input type="checkbox" id="setting-swipe" class="switch" /></label>
-                <div class="set-row"><span>Bersihkan memory sekarang</span><button id="btn-trim-now" class="mini-btn">Trim</button></div>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="power" data-icon-size="12"></span>Autostart Windows</span><input type="checkbox" id="setting-autostart" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="push-pin" data-icon-size="12"></span>Selalu di atas</span><input type="checkbox" id="setting-always-top" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="cursor-click" data-icon-size="12"></span>Click-through saat ciut</span><input type="checkbox" id="setting-click-through" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="broom" data-icon-size="12"></span>Trim memory saat ciut</span><input type="checkbox" id="setting-trim" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="arrows-left-right" data-icon-size="12"></span>Scroll / swipe ganti halaman</span><input type="checkbox" id="setting-swipe" class="switch" /></label>
+                <div class="set-row"><span class="row-label"><span class="btn-icon" data-icon="broom" data-icon-size="12"></span>Bersihkan memory sekarang</span><button id="btn-trim-now" class="mini-btn"><span class="btn-icon" data-icon="broom" data-icon-size="13"></span>Trim</button></div>
               </div>
               <div class="set-pane" id="setpane-umum">
                 <div class="card-head"><span>UMUM</span></div>
-                <label class="set-row"><span>Bahasa sapaan agent</span>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="globe" data-icon-size="12"></span>Bahasa sapaan agent</span>
                   <select id="setting-greeting-lang" class="select"><option value="id">Indonesia santai</option><option value="en">English casual</option></select></label>
-                <label class="set-row"><span>Panggilan</span><input id="setting-call-name" type="text" class="text-input small" value="Mr Wan" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="user" data-icon-size="12"></span>Panggilan</span><input id="setting-call-name" type="text" class="text-input small" value="Mr Wan" /></label>
                 <div class="card-sub">Nomad: notch on-demand, ringan, nempel bezel. Acuan fitur: Poni, Nusa, NotchNook, Alcove, BrimDeck, Raven, Gili — pola diambil, kode tertutup/GPL tidak disalin.</div>
-                <label class="set-row"><span>Day progress di Dashboard</span><input type="checkbox" id="setting-day-progress" class="switch" /></label>
-                <label class="set-row"><span>Clipboard klik-salin di Note</span><input type="checkbox" id="setting-clipboard" class="switch" /></label>
-                <label class="set-row"><span>Quota rings di System</span><input type="checkbox" id="setting-quota-rings" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="gauge" data-icon-size="12"></span>Day progress di Dashboard</span><input type="checkbox" id="setting-day-progress" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="clipboard" data-icon-size="12"></span>Clipboard klik-salin di Note</span><input type="checkbox" id="setting-clipboard" class="switch" /></label>
+                <label class="set-row"><span class="row-label"><span class="btn-icon" data-icon="gauge" data-icon-size="12"></span>Quota rings di System</span><input type="checkbox" id="setting-quota-rings" class="switch" /></label>
               </div>
             </div>
           </div>
@@ -503,7 +504,7 @@
             <button class="workspace-filter-btn" data-filter="completed">Done</button>
           </span>
           <input id="workspace-search-input" class="text-input ws-search" type="text" placeholder="Cari task…" />
-          <button id="btn-close-workspace" class="icon-btn">✕</button>
+          <button id="btn-close-workspace" class="icon-btn" title="Kembali" aria-label="Kembali"><span class="btn-icon" data-icon="x" data-icon-size="13"></span></button>
         </div>
         <div class="ws-table-wrap">
           <table class="ws-table">
@@ -512,8 +513,8 @@
           </table>
         </div>
         <div class="ws-foot">
-          <button id="btn-workspace-add-row" class="mini-btn accent">+ Tambah baris</button>
-          <span class="card-sub">Esc / ✕ untuk kembali</span>
+          <button id="btn-workspace-add-row" class="mini-btn accent"><span class="btn-icon" data-icon="plus" data-icon-size="13"></span>Tambah baris</button>
+          <span class="card-sub">Esc untuk kembali</span>
         </div>
       </div>
 
@@ -523,12 +524,12 @@
   <!-- Modal API Key -->
   <div id="agent-apikey-modal" class="modal-backdrop hidden">
     <div class="modal-box">
-      <h4>Gemini API Key</h4>
+      <h4 class="modal-title"><span class="btn-icon" data-icon="key" data-icon-size="14"></span>Gemini API Key</h4>
       <p>Masukin Gemini API Key biar gw (Wanna) bisa proses pakai Gemini 2.5 Flash. Kosongin kalau mau parser lokal aja, Mr Wan.</p>
-      <input id="agent-apikey-input" type="password" class="text-input" placeholder="AIzaSy…" />
+      <input id="agent-apikey-input" type="password" class="text-input modal-input" placeholder="AIzaSy…" autocomplete="off" spellcheck="false" />
       <div class="modal-actions">
-        <button id="btn-close-apikey" class="mini-btn">Batal</button>
-        <button id="btn-save-apikey" class="mini-btn accent">Simpan</button>
+        <button id="btn-close-apikey" class="mini-btn modal-btn"><span class="btn-icon" data-icon="x" data-icon-size="13"></span>Batal</button>
+        <button id="btn-save-apikey" class="mini-btn accent modal-btn"><span class="btn-icon" data-icon="check" data-icon-size="13"></span>Simpan</button>
       </div>
     </div>
   </div>

@@ -88,16 +88,32 @@ export class WannaAgent {
       });
     }
 
+    const openApiKeyModal = () => {
+      this.dom.apiKeyInput.value = this.apiKey;
+      this.dom.apiKeyModal.classList.remove("hidden");
+      if (window.nomadApp) window.nomadApp.setModalOpen(true);
+      setTimeout(() => this.dom.apiKeyInput.focus(), 60);
+    };
+    const closeApiKeyModal = () => {
+      this.dom.apiKeyModal.classList.add("hidden");
+      if (window.nomadApp) window.nomadApp.setModalOpen(false);
+    };
+    this._closeApiKeyModal = closeApiKeyModal;
     if (this.dom.btnApiKey && this.dom.apiKeyModal) {
-      this.dom.btnApiKey.addEventListener("click", () => {
-        this.dom.apiKeyInput.value = this.apiKey;
-        this.dom.apiKeyModal.classList.remove("hidden");
-      });
+      this.dom.btnApiKey.addEventListener("click", openApiKeyModal);
     }
-
     if (this.dom.btnCloseApiKey && this.dom.apiKeyModal) {
-      this.dom.btnCloseApiKey.addEventListener("click", () => {
-        this.dom.apiKeyModal.classList.add("hidden");
+      this.dom.btnCloseApiKey.addEventListener("click", closeApiKeyModal);
+    }
+    if (this.dom.apiKeyModal) {
+      this.dom.apiKeyModal.addEventListener("click", (e) => {
+        if (e.target === this.dom.apiKeyModal) closeApiKeyModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !this.dom.apiKeyModal.classList.contains("hidden")) closeApiKeyModal();
+        if (e.key === "Enter" && !this.dom.apiKeyModal.classList.contains("hidden") && document.activeElement === this.dom.apiKeyInput) {
+          this.dom.btnSaveApiKey && this.dom.btnSaveApiKey.click();
+        }
       });
     }
 
@@ -106,7 +122,8 @@ export class WannaAgent {
         const val = this.dom.apiKeyInput.value.trim();
         this.apiKey = val;
         localStorage.setItem(this.storageKey, val);
-        this.dom.apiKeyModal.classList.add("hidden");
+        if (this._closeApiKeyModal) this._closeApiKeyModal();
+        else this.dom.apiKeyModal.classList.add("hidden");
         this.showToast(val ? "Gemini API Key tersimpan, Mr Wan." : "API Key dihapus, gw pakai parser lokal.");
       });
     }

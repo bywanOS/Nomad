@@ -54,6 +54,18 @@ export function formatIdleTime(now, format) {
   }
 }
 
+/** Paint a range slider's filled portion (--fill) for the slim track. */
+export function paintRange(el) {
+  if (!el || el.type !== "range") return;
+  const min = Number(el.min || 0), max = Number(el.max || 100), v = Number(el.value || 0);
+  const pct = max > min ? ((v - min) / (max - min)) * 100 : 0;
+  el.style.setProperty("--fill", `${Math.max(0, Math.min(100, pct))}%`);
+}
+function setUpdateLabel(text) {
+  const el = document.getElementById("btn-update-label");
+  if (el) el.textContent = text;
+}
+
 export class SettingsManager {
   constructor(options = {}) {
     this.showToast = options.showToast || console.log;
@@ -68,7 +80,7 @@ export class SettingsManager {
       timeFormat: "dot24",
       idleLayout: { left: "none", center: "time", right: "glyph" },
       idleBlocks: { time: true, music: true, prayer: true, pomodoro: true, agent: true },
-      position: "center", accent: "#93ff92", radius: 15, idleSize: 26,
+      position: "center", accent: "#93ff92", radius: 15, idleSize: 26, glassTransparency: 6,
       hoverDelay: 110, awaySec: 0,
       modules: { home: true, dashboard: true, tasks: true, notes: true, shelf: true, islamic: true, health: true, system: true, agent: true },
       musicWave: true, musicLyrics: true, musicHud: true,
@@ -157,7 +169,7 @@ export class SettingsManager {
       if (r.status === "available") {
         this.pendingUpdate = r.update;
         this.setUpdateStatus(`Update v${r.version} tersedia, Mr Wan.`);
-        if (this.dom.btnUpdate) this.dom.btnUpdate.textContent = `Pasang v${r.version}`;
+        if (this.dom.btnUpdate) setUpdateLabel(`Pasang v${r.version}`);
         this.showToast(`Update Nomad v${r.version} tersedia, Mr Wan.`);
       }
     });
@@ -210,6 +222,7 @@ export class SettingsManager {
       "setting-accent": ["accent", "value"],
       "setting-radius": ["radius", "number"],
       "setting-idle-size": ["idleSize", "number"],
+      "setting-glass": ["glassTransparency", "number"],
       "setting-hover-delay": ["hoverDelay", "number"],
       "setting-away": ["awaySec", "number"],
       "setting-music-wave": ["musicWave", "checked"],
@@ -272,8 +285,9 @@ export class SettingsManager {
         const cur = await invokeCommand("get_brightness");
         const val = typeof cur === "number" ? cur : cur && cur.percent;
         if (val == null) { if (label) label.textContent = "n/a"; bright.disabled = true; return; }
-        bright.value = val; if (label) label.textContent = val + "%";
+        bright.value = val; paintRange(bright); if (label) label.textContent = val + "%";
         bright.addEventListener("input", async () => {
+          paintRange(bright);
           await invokeCommand("set_brightness", { percent: Number(bright.value) });
           if (label) label.textContent = bright.value + "%";
         });
@@ -291,8 +305,9 @@ export class SettingsManager {
         const v = await getSystemVolume();
         const label = document.getElementById("setting-volume-val");
         if (v === null) { if (label) label.textContent = "n/a"; vol.disabled = true; return; }
-        vol.value = v; if (label) label.textContent = v + "%";
+        vol.value = v; paintRange(vol); if (label) label.textContent = v + "%";
         vol.addEventListener("input", async () => {
+          paintRange(vol);
           const applied = await setSystemVolume(Number(vol.value));
           if (label) label.textContent = (applied === null ? vol.value : applied) + "%";
         });
@@ -336,6 +351,8 @@ export class SettingsManager {
     setText("setting-radius-val", `${this.settings.radius}px`);
     setText("setting-idle-size-val", `${this.settings.idleSize}px`);
     setText("setting-hover-val", `${this.settings.hoverDelay}ms`);
+    setText("setting-glass-val", `${this.settings.glassTransparency ?? 6}%`);
+    document.querySelectorAll(".range").forEach(paintRange);
     document.querySelectorAll(".module-toggle").forEach((cb) => {
       cb.checked = this.settings.modules[cb.dataset.module] !== false;
     });
@@ -445,7 +462,7 @@ export class SettingsManager {
         if (r.status === "available") {
           this.pendingUpdate = r.update;
           this.setUpdateStatus(`Update v${r.version} tersedia, Mr Wan.`);
-          this.dom.btnUpdate.textContent = `Pasang v${r.version}`;
+          setUpdateLabel(`Pasang v${r.version}`);
         } else if (r.status === "none") this.setUpdateStatus("Sudah versi terbaru, Mr Wan.");
         else if (r.status === "unavailable") this.setUpdateStatus(r.message || "Updater belum terpasang di build ini.");
         else this.setUpdateStatus(r.message || "Update belum tersedia, coba lagi sebentar lagi, Mr Wan.");

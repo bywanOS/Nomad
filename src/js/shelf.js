@@ -5,6 +5,7 @@
  */
 
 import { isTauri, listenTauriEvent, openPath } from "./tauri-bridge.js";
+import { iconSvg } from "./icons.js";
 
 export class Shelf {
   constructor(options = {}) {
@@ -116,8 +117,8 @@ export class Shelf {
           <span class="shelf-name"></span>
           <span class="shelf-sub">${this.fmtSize(item.size)}${item.path ? "" : " • path tidak tersedia di browser"}</span>
         </span>
-        <button class="mini-btn" data-act="open" ${item.path ? "" : "disabled"} title="Buka folder">Folder</button>
-        <button class="mini-btn danger" data-act="del" title="Hapus dari Shelf">✕</button>`;
+        <button class="mini-btn" data-act="open" ${item.path ? "" : "disabled"} title="Buka folder">${iconSvg("folder-open", 13)}Folder</button>
+        <button class="mini-btn danger" data-act="del" title="Hapus dari Shelf">${iconSvg("x", 11)}</button>`;
       row.querySelector(".shelf-name").textContent = item.name;
       row.querySelector('[data-act="del"]').addEventListener("click", () => this.removeItem(item.id));
       const openBtn = row.querySelector('[data-act="open"]');

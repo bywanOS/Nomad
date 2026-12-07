@@ -1,4 +1,5 @@
 import { openWorkspaceWindow } from "./tauri-bridge.js";
+import { iconSvg } from "./icons.js";
 /**
  * Task Manager (To-Do) Widget - Anti-Slop Premium Edition + Notion Workspace
  * Features:
@@ -401,7 +402,7 @@ export class TaskManager {
         const delBtn = document.createElement("button");
         delBtn.className = "task-delete-btn";
         delBtn.setAttribute("type", "button");
-        delBtn.innerHTML = `✕`;
+        delBtn.innerHTML = iconSvg("x", 11);
         delBtn.title = "Hapus task";
         delBtn.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -543,7 +544,7 @@ export class TaskManager {
       tdDel.style.textAlign = "center";
       const delBtn = document.createElement("button");
       delBtn.className = "ws-del-btn";
-      delBtn.innerHTML = "✕";
+      delBtn.innerHTML = iconSvg("x", 11);
       delBtn.addEventListener("click", () => this.deleteTask(task.id));
       tdDel.appendChild(delBtn);
 

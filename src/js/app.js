@@ -8,7 +8,7 @@
 
 import { setNotchExpanded, getBatteryStatus, getWifiStatus, closeApp, trimMemory, setAlwaysOnTop, setClickThrough } from "./tauri-bridge.js";
 import { updateStatusGlyph } from "./status-glyph.js";
-import { mountIcons } from "./icons.js";
+import { mountIcons, iconSvg } from "./icons.js";
 import { TaskManager } from "./tasks.js";
 import { PrayerTimes } from "./prayer.js";
 import { QuickNotes } from "./notes.js";
@@ -145,6 +145,12 @@ class NomadApp {
       c.classList.add(`style-${s.style || "notch"}`);
       c.style.setProperty("--pill-radius", `${s.radius || 15}px`);
       c.style.setProperty("--idle-h", `${s.idleSize || 26}px`);
+      // Island glass: expanded alpha from the transparency slider
+      // (default 6% -> .94, readable over busy text); idle a touch
+      // more transparent but floored so idle text stays readable.
+      const glassT = Math.max(0, Math.min(30, s.glassTransparency ?? 6));
+      c.style.setProperty("--glass-alpha", String(1 - glassT / 100));
+      c.style.setProperty("--glass-alpha-idle", String(Math.max(0.86, 0.95 - glassT / 100)));
       if (s.accent) document.documentElement.style.setProperty("--accent", s.accent);
     }
     IDLE_H = s.idleSize || 26;
@@ -369,8 +375,8 @@ class NomadApp {
     const style = (this.settings && this.settings.settings.style) || "notch";
     return {
       notch: { dw: 0, idleExtraH: 0, border: 0, insets: { x: 0, top: 0, bottom: 0 } },
-      capsule: { dw: -16, idleExtraH: 2, border: 2, insets: { x: 14, top: 6, bottom: 16 } },
-      island: { dw: 24, idleExtraH: 8, border: 2, insets: { x: 18, top: 12, bottom: 22 } }
+      capsule: { dw: -16, idleExtraH: 2, border: 2, insets: { x: 18, top: 6, bottom: 24 } },
+      island: { dw: 24, idleExtraH: 8, border: 2, insets: { x: 22, top: 12, bottom: 30 } }
     }[style] || { dw: 0, idleExtraH: 0, border: 0, insets: { x: 0, top: 0, bottom: 0 } };
   }
 
@@ -386,10 +392,27 @@ class NomadApp {
       // Chromium and more with Windows Segoe UI metrics, so the old
       // 400px cap clipped its bottom rows on the laptop.
       const prevW = c.style.width, prevH = c.style.height, prevT = c.style.transition;
+      const scene = document.getElementById("notch-scene-content");
+      const prevSceneMax = scene ? scene.style.maxHeight : "";
+      if (scene) scene.style.maxHeight = "";
+      c.classList.remove("capped");
       c.style.transition = "none";
       c.style.width = `${w}px`;
       c.style.height = "auto";
-      h = Math.min(480, Math.ceil(c.scrollHeight));
+      // Fit full content height (Windows Segoe metrics included: the
+      // measure is the real DOM). Cap only guards small screens; past
+      // it the scene scrolls internally instead of clipping rows.
+      const cap = Math.min(580, Math.max(340, ((window.screen && screen.availHeight) || 800) - 48));
+      const natural = Math.ceil(c.scrollHeight);
+      h = Math.min(cap, natural);
+      if (this.modalOpen) h = Math.max(h, 252);
+      if (natural > cap && scene) {
+        c.classList.add("capped");
+        const topBar = document.getElementById("top-bar");
+        scene.style.maxHeight = `${Math.max(160, cap - (topBar ? topBar.offsetHeight : 40))}px`;
+      } else if (scene) {
+        scene.style.maxHeight = prevSceneMax && natural > cap ? prevSceneMax : "";
+      }
       c.style.width = prevW; c.style.height = prevH;
       void c.offsetHeight;
       c.style.transition = prevT;
@@ -403,13 +426,20 @@ class NomadApp {
     const insets = m.insets;
     const winW = w + insets.x * 2;
     const winH = h + insets.top + insets.bottom;
-    const key = `${w}x${h}:${winW}x${winH}:${style}:${expanded}:${this.xOffset}`;
+    const key = `${w}x${h}:${winW}x${winH}:${style}:${expanded}:${this.xOffset}:${this.modalOpen ? 1 : 0}`;
     if (key === this._lastSizeKey) return; // no DOM write, no IPC when unchanged
     this._lastSizeKey = key;
     this._lastSizeAt = Date.now();
     c.style.width = `${w}px`;
     c.style.height = `${h}px`;
     setNotchExpanded(winW, winH, expanded, this.xOffset);
+  }
+
+  /** API-key modal needs window room and must not collapse mid-typing. */
+  setModalOpen(open) {
+    this.modalOpen = Boolean(open);
+    clearTimeout(this.leaveTimeout);
+    if (this.isExpanded) this.applySize(true);
   }
 
   /** Re-measure after async content lands (weather, prayer, lyrics). */
@@ -512,7 +542,7 @@ class NomadApp {
     c.addEventListener("mouseleave", () => {
       clearTimeout(this.enterTimeout);
       this.hideGlyphPop();
-      if (!this.isExpanded) return;
+      if (!this.isExpanded || this.modalOpen) return;
       this.leaveTimeout = setTimeout(() => {
         this.isExpanded = false;
         c.classList.remove("expanded");
@@ -569,8 +599,8 @@ class NomadApp {
         if (!pop.hidden) { pop.hidden = true; return; }
         const b = this.currentBattery, w = this.currentWifi;
         pop.innerHTML =
-          `<div>Baterai <b>${b.percentage}%</b>${b.is_charging ? " · ngecas" : ""}</div>` +
-          `<div>Wi-Fi <b>${w.connected ? (w.ssid || "tersambung") : "putus"}</b>${w.connected ? ` · sinyal ${w.signal}%` : ""}</div>`;
+          `<div class="row-label">${iconSvg("battery-full", 13)}<span>Baterai <b>${b.percentage}%</b>${b.is_charging ? " · ngecas" : ""}</span></div>` +
+          `<div class="row-label">${iconSvg("wifi-high", 13)}<span>Wi-Fi <b>${w.connected ? (w.ssid || "tersambung") : "putus"}</b>${w.connected ? ` · sinyal ${w.signal}%` : ""}</span></div>`;
         pop.hidden = false;
         this.fetchTelemetry();
       } else if (!pop.hidden && !pop.contains(e.target)) {
@@ -693,6 +723,7 @@ class NomadApp {
       });
     }
     if (q.get("timeformat") && this.settings) this.settings.settings.timeFormat = q.get("timeformat");
+    if (q.get("glass") && this.settings) this.settings.settings.glassTransparency = Number(q.get("glass"));
     if (q.get("style") && this.settings) {
       this.settings.settings.style = q.get("style");
       this.applySettings(this.settings.settings);
@@ -721,6 +752,10 @@ class NomadApp {
     this.setActiveTab(page);
     this.applySize(true);
     setTimeout(() => this.applySize(true), 600);
+    if (q.get("modal") === "apikey") {
+      const m = document.getElementById("agent-apikey-modal");
+      if (m) { m.classList.remove("hidden"); this.setModalOpen(true); }
+    }
   }
 
   showToast(msg) {

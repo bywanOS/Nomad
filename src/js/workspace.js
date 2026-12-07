@@ -1,3 +1,4 @@
+import { iconSvg } from "./icons.js";
 const STORAGE_KEY = "notchflow_tasks_data";
 let tasks = [];
 let currentFilter = "all";
@@ -128,7 +129,7 @@ function render() {
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "ws-btn-del";
-      delBtn.innerHTML = "✕";
+      delBtn.innerHTML = iconSvg("x", 11);
       delBtn.title = "Hapus task ini";
       delBtn.onclick = () => {
         tasks = tasks.filter(t => t.id !== task.id);

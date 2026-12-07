@@ -1,3 +1,4 @@
+import { iconSvg } from "./icons.js";
 /**
  * Quick Notes Widget - Anti-Slop Premium Edition
  * Features: Instant live search, auto-saving markdown scratchpad,
@@ -263,7 +264,7 @@ export class QuickNotes {
 
       const delBtn = document.createElement("button");
       delBtn.className = "btn-del-note-item";
-      delBtn.innerHTML = "✕";
+      delBtn.innerHTML = iconSvg("x", 11);
       delBtn.title = "Hapus catatan";
       delBtn.addEventListener("click", (e) => {
         e.stopPropagation();
