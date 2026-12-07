@@ -14,7 +14,7 @@
       <!-- ===== IDLE (30px, one focus + live-activity slots) ===== -->
       <div id="idle-bar" class="idle-bar">
         <div id="idle-main" class="idle-main">
-          <span id="idle-cover" class="idle-cover" hidden></span>
+          <span id="idle-cover" class="idle-cover" hidden><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5A2.5 2.5 0 1 1 6.5 16c.54 0 1.04.17 1.45.47V5.2c0-.4.27-.76.66-.87l10-2.5A.9.9 0 0 1 20 2.7v12.8a2.5 2.5 0 1 1-1-2.02V6.1L10 8.35v10.15z"/></svg></span>
           <span id="idle-greeting" class="idle-greeting">Good afternoon, Mr Wan</span>
           <span id="idle-date" class="idle-date"></span>
           <span id="idle-wave" class="wave" hidden></span>
@@ -32,18 +32,18 @@
       <div id="top-bar" class="top-bar">
         <span id="notch-clock" class="notch-clock" title="Drag kiri/kanan untuk geser; double-click reset tengah">--.--</span>
         <nav class="nomad-tab-nav" id="nomad-tab-nav">
-          <button class="nomad-tab-btn active" data-tab="home" title="Home"><span data-icon="home" data-icon-size="14"></span></button>
-          <button class="nomad-tab-btn" data-tab="dashboard" title="Dashboard"><span data-icon="dashboard" data-icon-size="14"></span></button>
-          <button class="nomad-tab-btn" data-tab="tasks" title="ToDo"><span data-icon="todo" data-icon-size="14"></span></button>
-          <button class="nomad-tab-btn" data-tab="notes" title="Note"><span data-icon="notes" data-icon-size="14"></span></button>
-          <button class="nomad-tab-btn" data-tab="shelf" title="Shelf"><span data-icon="shelf" data-icon-size="14"></span></button>
-          <button class="nomad-tab-btn" data-tab="islamic" title="Islamic"><span data-icon="islamic" data-icon-size="14"></span></button>
-          <button class="nomad-tab-btn" data-tab="health" title="Health"><span data-icon="health" data-icon-size="14"></span></button>
-          <button class="nomad-tab-btn" data-tab="system" title="System"><span data-icon="system" data-icon-size="14"></span></button>
-          <button class="nomad-tab-btn" data-tab="agent" title="Wanna"><span data-icon="agent" data-icon-size="14"></span></button>
+          <button class="nomad-tab-btn active" data-tab="home" title="Home"><span data-icon="home" data-icon-size="13"></span><span class="tab-label">Home</span></button>
+          <button class="nomad-tab-btn" data-tab="dashboard" title="Dashboard"><span data-icon="dashboard" data-icon-size="13"></span><span class="tab-label">Dash</span></button>
+          <button class="nomad-tab-btn" data-tab="tasks" title="ToDo"><span data-icon="todo" data-icon-size="13"></span><span class="tab-label">ToDo</span></button>
+          <button class="nomad-tab-btn" data-tab="notes" title="Note"><span data-icon="notes" data-icon-size="13"></span><span class="tab-label">Note</span></button>
+          <button class="nomad-tab-btn" data-tab="shelf" title="Shelf"><span data-icon="shelf" data-icon-size="13"></span><span class="tab-label">Shelf</span></button>
+          <button class="nomad-tab-btn" data-tab="islamic" title="Islamic"><span data-icon="islamic" data-icon-size="13"></span><span class="tab-label">Islamic</span></button>
+          <button class="nomad-tab-btn" data-tab="health" title="Health"><span data-icon="health" data-icon-size="13"></span><span class="tab-label">Health</span></button>
+          <button class="nomad-tab-btn" data-tab="system" title="System"><span data-icon="system" data-icon-size="13"></span><span class="tab-label">System</span></button>
+          <button class="nomad-tab-btn" data-tab="agent" title="Wanna"><span data-icon="agent" data-icon-size="13"></span><span class="tab-label">Wanna</span></button>
         </nav>
         <div class="top-right">
-          <button id="btn-gear" class="icon-btn" title="Settings"><span data-icon="gear" data-icon-size="14"></span></button>
+          <button id="btn-gear" class="icon-btn" title="Settings"><span data-icon="gear" data-icon-size="13"></span></button>
           <span class="top-glyph-slot" data-glyph-slot></span>
           <button id="btn-close-app" class="icon-btn" title="Tutup Nomad">✕</button>
         </div>
@@ -55,27 +55,39 @@
         <!-- HOME -->
         <section id="scene-home" class="scene-pane active">
           <div class="home-layout">
-            <div id="media-album-art" class="album-art"><span data-icon="home" data-icon-size="22"></span></div>
-            <div class="home-main">
-              <div id="track-title" class="track-title">Tidak ada media aktif</div>
-              <div id="track-artist" class="track-artist">Putar musik di Spotify / YouTube / browser</div>
+            <div class="home-music">
+              <div class="home-top">
+                <div class="album-wrap">
+                  <div id="media-album-art" class="album-art"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5A2.5 2.5 0 1 1 6.5 16c.54 0 1.04.17 1.45.47V5.2c0-.4.27-.76.66-.87l10-2.5A.9.9 0 0 1 20 2.7v12.8a2.5 2.5 0 1 1-1-2.02V6.1L10 8.35v10.15z"/></svg></div>
+                  <span id="media-source-badge" class="album-badge" hidden></span>
+                </div>
+                <div style="min-width:0;flex:1">
+                  <div id="track-title" class="track-title">Tidak ada media aktif</div>
+                  <div id="track-artist" class="track-artist">Putar musik di Spotify / YouTube / browser</div>
+                </div>
+                <div id="media-wave" class="wave" hidden></div>
+              </div>
               <div class="scrub-row">
                 <span id="media-cur-time" class="time-val">0:00</span>
                 <div id="media-progress-container" class="scrub-bar"><div id="media-progress-bar" class="scrub-fill"></div></div>
-                <span id="media-dur-time" class="time-val">--:--</span>
+                <span id="media-dur-time" class="time-val">-0:00</span>
               </div>
               <div class="media-controls">
                 <button id="btn-vol-down" class="icon-btn" title="Volume turun">−</button>
-                <button id="btn-media-prev" class="icon-btn" title="Sebelumnya"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="4" y="4" width="2.4" height="16" rx="1"/></svg></button>
+                <button id="btn-media-prev" class="icon-btn" title="Sebelumnya"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="4" y="4" width="2.4" height="16" rx="1"/></svg></button>
                 <button id="btn-media-play" class="play-btn" title="Putar / Jeda"></button>
-                <button id="btn-media-next" class="icon-btn" title="Selanjutnya"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="17.6" y="4" width="2.4" height="16" rx="1"/></svg></button>
+                <button id="btn-media-next" class="icon-btn" title="Selanjutnya"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="17.6" y="4" width="2.4" height="16" rx="1"/></svg></button>
                 <button id="btn-vol-up" class="icon-btn" title="Volume naik">+</button>
               </div>
             </div>
+            <div class="home-divider"></div>
             <div class="home-side">
-              <div id="media-wave" class="wave wave-lg"></div>
+              <div id="home-calendar">
+                <div class="week-row" id="home-week-row"></div>
+                <div id="home-today-lines" style="display:flex;flex-direction:column;gap:4px;margin-top:7px"></div>
+              </div>
               <div id="media-lyrics-container" class="lyrics" style="display:none"></div>
-              <div id="media-no-lyrics" class="no-lyrics">Lirik muncul di sini kalau ketemu di LRCLIB.</div>
+              <div id="media-no-lyrics" class="no-lyrics" style="display:none">No lyrics for this song</div>
             </div>
           </div>
         </section>
@@ -93,19 +105,16 @@
               <div class="card-head"><span data-icon="calendar" data-icon-size="14"></span><span>HARI INI</span><span class="card-head-right" id="dash-day-percent">0%</span></div>
               <div class="bar-track"><div id="day-progress-fill" class="bar-fill"></div></div>
               <div class="card-sub" id="dash-day-until"></div>
-              <div class="meeting-row">
-                <span id="dash-meeting-label" class="card-sub">Meeting berikutnya: demo</span>
-                <button id="btn-dash-meeting" class="mini-btn" title="Demo — belum tersambung kalender">Join</button>
-              </div>
+              <div id="dash-today-lines" style="display:flex;flex-direction:column;gap:4px;margin-top:6px"></div>
             </div>
             <div class="card toggles-card">
               <div class="card-head"><span>QUICK TOGGLES</span></div>
               <div class="toggle-row">
-                <button id="btn-dash-awake" class="toggle-btn" title="Keep awake (nyata via bridge)">Keep awake</button>
+                <button id="btn-dash-awake" class="toggle-btn" title="Cegah PC tidur">Keep awake</button>
                 <button id="btn-dash-lock" class="toggle-btn" title="Kunci PC">Lock</button>
                 <button id="btn-dash-clip" class="toggle-btn" title="Screenshot / snip">Snip</button>
               </div>
-              <div class="card-sub">Tiga-tiganya nyata via backend. Toggle palsu sudah dibuang.</div>
+              <div class="card-sub" id="dash-toggle-status"></div>
             </div>
           </div>
         </section>
@@ -127,7 +136,7 @@
               <div class="ring-row">
                 <svg width="44" height="44" viewBox="0 0 48 48">
                   <circle cx="24" cy="24" r="18" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="4"/>
-                  <circle id="task-progress-ring" cx="24" cy="24" r="18" fill="none" stroke="#93ff92" stroke-width="4" stroke-linecap="round" transform="rotate(-90 24 24)"/>
+                  <circle id="task-progress-ring" cx="24" cy="24" r="18" fill="none" stroke="#f2f2f3" stroke-width="4" stroke-linecap="round" transform="rotate(-90 24 24)"/>
                   <text id="task-progress-percent" x="24" y="27.5" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="700">0%</text>
                 </svg>
                 <div><div class="card-sub strong">TARGET SELESAI</div><div id="task-completion-text" class="card-sub">0/0 selesai</div></div>
@@ -154,7 +163,8 @@
               <div class="card-head"><span>CATATAN</span><button id="btn-new-note" class="mini-btn accent" type="button">+ Baru</button></div>
               <input id="note-search-input" class="text-input" type="text" placeholder="Cari catatan…" />
               <div id="notes-list-container" class="notes-list"></div>
-              <div class="card-sub">Klik 2x catatan = salin isinya.</div>
+              <div class="card-head" style="margin:2px 0 0"><span>CLIPBOARD</span></div>
+              <div id="clip-strip" class="clip-strip"></div>
             </div>
             <div class="card notes-editor">
               <div class="notes-toolbar">
@@ -177,15 +187,13 @@
         <section id="scene-shelf" class="scene-pane">
           <div class="shelf-layout">
             <div id="shelf-dropzone" class="shelf-dropzone">
-              <span data-icon="shelf" data-icon-size="20"></span>
+              <span data-icon="shelf" data-icon-size="18"></span>
               <div class="shelf-drop-title">Tarik file ke sini</div>
               <div class="card-sub">atau klik untuk pilih file</div>
             </div>
             <div class="card shelf-main">
               <div class="card-head"><span>SHELF</span><span id="shelf-count" class="card-sub">0 file</span>
                 <span class="spacer"></span>
-                <button class="mini-btn" disabled title="Belum nyata — menunggu backend ZIP">ZIP (belum)</button>
-                <button class="mini-btn" disabled title="Belum nyata — menunggu backend share">Bagikan (belum)</button>
                 <button id="btn-shelf-clear" class="mini-btn danger">Kosongkan</button>
               </div>
               <div id="shelf-empty" class="card-sub">Belum ada file. Drop file dari Explorer, nanti nongkrong di sini.</div>
@@ -201,7 +209,7 @@
               <div class="card-head"><span>JADWAL SHALAT</span><span id="prayer-city-name" class="card-sub">Depok • Kemenag</span></div>
               <div id="prayer-next-name" class="prayer-next">Memuat jadwal Kemenag…</div>
               <div id="prayer-countdown" class="prayer-countdown">--:--:--</div>
-              <div class="bar-track"><div id="prayer-timeline-fill" class="bar-fill"></div></div>
+              <div class="bar-track"><div id="prayer-timeline-fill" class="bar-fill prayer"></div></div>
               <div class="card-sub"><span id="prayer-hijri-date"></span> • <span id="prayer-gregorian-date"></span></div>
               <div class="verse"><span id="islamic-verse"></span> <span id="islamic-verse-ref" class="verse-ref"></span></div>
             </div>
@@ -214,6 +222,19 @@
                 <div class="prayer-card" data-prayer="Asr"><span>Ashar</span><b id="prayer-time-asr">--:--</b></div>
                 <div class="prayer-card" data-prayer="Maghrib"><span>Maghrib</span><b id="prayer-time-maghrib">--:--</b></div>
                 <div class="prayer-card" data-prayer="Isha"><span>Isya</span><b id="prayer-time-isha">--:--</b></div>
+              </div>
+              <div class="qibla-row">
+                <svg class="compass" width="40" height="40" viewBox="0 0 40 40">
+                  <circle cx="20" cy="20" r="18" fill="none" stroke="#202023" stroke-width="1.5"/>
+                  <text x="20" y="9" text-anchor="middle" fill="#6e6e74" font-size="7" font-weight="700">U</text>
+                  <g id="qibla-needle" class="qibla-needle">
+                    <polygon points="20,5 23,20 20,17 17,20" fill="#93ff92"/>
+                    <polygon points="20,35 23,20 20,23 17,20" fill="#3a3a40"/>
+                  </g>
+                  <circle cx="20" cy="20" r="2" fill="#f2f2f3"/>
+                </svg>
+                <div><div class="card-sub strong" id="qibla-deg">Kiblat 295°</div>
+                <div class="card-sub" id="qibla-dir">Barat Laut dari Depok</div></div>
               </div>
             </div>
           </div>
@@ -236,9 +257,9 @@
             <div class="card pomo-card">
               <div class="card-head"><span data-icon="focus" data-icon-size="14"></span><span>POMODORO</span><span class="card-head-right" id="pomo-cycle-text">(1 of 4)</span></div>
               <div class="pomo-row">
-                <svg width="80" height="80" viewBox="0 0 80 80">
+                <svg width="68" height="68" viewBox="0 0 80 80">
                   <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/>
-                  <circle id="pomo-circle-progress" cx="40" cy="40" r="34" fill="none" stroke="#93ff92" stroke-width="5" stroke-linecap="round" transform="rotate(-90 40 40)" stroke-dasharray="213.6" stroke-dashoffset="213.6"/>
+                  <circle id="pomo-circle-progress" cx="40" cy="40" r="34" fill="none" stroke="#f2f2f3" stroke-width="5" stroke-linecap="round" transform="rotate(-90 40 40)" stroke-dasharray="213.6" stroke-dashoffset="213.6"/>
                   <text id="pomo-countdown" x="40" y="44" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">25:00</text>
                 </svg>
                 <div class="pomo-side">
@@ -277,7 +298,7 @@
             <div class="card sys-card">
               <div class="card-head"><span>DISK C:</span></div>
               <div class="ring-row">
-                <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15.5" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="4"/><circle id="sys-disk-ring" cx="20" cy="20" r="15.5" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" transform="rotate(-90 20 20)"/></svg>
+                <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15.5" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="4"/><circle id="sys-disk-ring" cx="20" cy="20" r="15.5" fill="none" stroke="#a9a9ae" stroke-width="4" stroke-linecap="round" transform="rotate(-90 20 20)"/></svg>
                 <div><div class="sys-big small" id="sys-disk-percent">--%</div><div class="card-sub" id="sys-disk-sub">— GB free</div></div>
               </div>
               <div class="bar-track"><div id="sys-disk-bar" class="bar-fill"></div></div>
@@ -285,7 +306,7 @@
             <div class="card sys-card">
               <div class="card-head"><span>BATERAI</span></div>
               <div class="ring-row">
-                <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15.5" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="4"/><circle id="sys-battery-ring" cx="20" cy="20" r="15.5" fill="none" stroke="#93ff92" stroke-width="4" stroke-linecap="round" transform="rotate(-90 20 20)"/></svg>
+                <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15.5" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="4"/><circle id="sys-battery-ring" cx="20" cy="20" r="15.5" fill="none" stroke="#f2f2f3" stroke-width="4" stroke-linecap="round" transform="rotate(-90 20 20)"/></svg>
                 <div class="card-sub strong" id="sys-battery-info">—</div>
               </div>
               <div class="card-sub"><span id="sys-os-info">—</span> • <span id="sys-host-info">—</span></div>
@@ -298,9 +319,10 @@
         <section id="scene-agent" class="scene-pane">
           <div class="agent-layout">
             <div class="card agent-side">
-              <div id="agent-cat-avatar" class="cat-avatar state-neutral"><span data-icon="cat" data-icon-size="54"></span></div>
+              <div id="agent-cat-avatar" class="cat-avatar state-neutral"><span data-icon="cat" data-icon-size="40"></span></div>
               <div class="agent-name">Wanna</div>
               <div class="card-sub"><span class="agent-dot"></span> Siap bantu, Mr Wan</div>
+              <div id="agent-holo" class="holo-typing" hidden>&gt; typing...</div>
               <button id="btn-agent-settings" class="mini-btn">Gemini API Key</button>
             </div>
             <div class="card agent-chat">
@@ -326,41 +348,54 @@
         <!-- SETTINGS (gear only) -->
         <section id="scene-settings" class="scene-pane">
           <div class="settings-layout">
-            <div class="card">
-              <div class="card-head"><span>TEMA</span></div>
-              <div id="setting-theme-grid" class="theme-grid"></div>
-              <div class="card-head" style="margin-top:8px"><span>GAYA PILL</span></div>
-              <div id="setting-style-seg" class="seg">
-                <button data-style="notch">Notch</button>
-                <button data-style="capsule">Capsule</button>
-                <button data-style="island">Island</button>
+            <div class="card settings-side">
+              <div class="side-title">NOMAD</div>
+              <button class="set-tab active" data-setpane="tampilan">Tampilan</button>
+              <button class="set-tab" data-setpane="idle">Idle</button>
+              <button class="set-tab" data-setpane="umum">Umum</button>
+            </div>
+            <div class="card settings-panel">
+              <div class="set-pane active" id="setpane-tampilan">
+                <div class="card-head"><span>TEMA</span></div>
+                <div id="setting-theme-grid" class="theme-grid"></div>
+                <div class="card-head" style="margin-top:9px"><span>GAYA PILL</span></div>
+                <div id="setting-style-seg" class="seg">
+                  <button data-style="notch">Notch</button>
+                  <button data-style="capsule">Capsule</button>
+                  <button data-style="island">Island</button>
+                </div>
+                <label class="set-row"><span>Standby (pill cuma jam + glyph)</span><input type="checkbox" id="setting-standby" class="switch" /></label>
               </div>
-              <label class="set-row"><span>Standby (pill cuma jam + glyph)</span><input type="checkbox" id="setting-standby" class="switch" /></label>
-            </div>
-            <div class="card">
-              <div class="card-head"><span>IDLE BLOCKS</span></div>
-              <label class="set-row"><span>Sapaan + tanggal</span><input type="checkbox" class="switch idle-block-toggle" data-block="greeting" /></label>
-              <label class="set-row"><span>Musik (cover + wave)</span><input type="checkbox" class="switch idle-block-toggle" data-block="music" /></label>
-              <label class="set-row"><span>Countdown shalat</span><input type="checkbox" class="switch idle-block-toggle" data-block="prayer" /></label>
-              <label class="set-row"><span>Pomodoro</span><input type="checkbox" class="switch idle-block-toggle" data-block="pomodoro" /></label>
-              <label class="set-row"><span>Status Wanna</span><input type="checkbox" class="switch idle-block-toggle" data-block="agent" /></label>
-            </div>
-            <div class="card">
-              <div class="card-head"><span>UMUM</span></div>
-              <label class="set-row"><span>Kota shalat</span>
-                <select id="setting-prayer-city" class="select">
-                  <option>Depok</option><option>Jakarta</option><option>Bogor</option><option>Tangerang</option><option>Bekasi</option><option>Bandung</option><option>Surabaya</option><option>Yogyakarta</option><option>Semarang</option><option>Medan</option><option>Palembang</option><option>Batam</option><option>Makassar</option><option>Denpasar</option>
-                </select>
-              </label>
-              <label class="set-row"><span>Suara pengingat shalat</span><input type="checkbox" id="setting-prayer-sound" class="switch" /></label>
-              <label class="set-row"><span>Autostart Windows</span><input type="checkbox" id="setting-autostart" class="switch" /></label>
-              <label class="set-row col"><span>Gemini API Key (Wanna)</span><input id="setting-gemini-key" type="password" class="text-input" placeholder="AIzaSy…" /></label>
-              <div class="set-row"><span id="setting-app-version">Nomad v0.1.0</span><button id="btn-check-update" class="mini-btn accent">Cek update</button></div>
-              <div id="setting-update-status" class="card-sub"></div>
+              <div class="set-pane" id="setpane-idle">
+                <div class="card-head"><span>IDLE BLOCKS</span></div>
+                <label class="set-row"><span>Sapaan + tanggal</span><input type="checkbox" class="switch idle-block-toggle" data-block="greeting" /></label>
+                <label class="set-row"><span>Musik (cover + wave)</span><input type="checkbox" class="switch idle-block-toggle" data-block="music" /></label>
+                <label class="set-row"><span>Countdown shalat</span><input type="checkbox" class="switch idle-block-toggle" data-block="prayer" /></label>
+                <label class="set-row"><span>Pomodoro</span><input type="checkbox" class="switch idle-block-toggle" data-block="pomodoro" /></label>
+                <label class="set-row"><span>Status Wanna</span><input type="checkbox" class="switch idle-block-toggle" data-block="agent" /></label>
+                <div class="card-sub">Idle cuma nampilin satu fokus: yang paling mendesak menang.</div>
+              </div>
+              <div class="set-pane" id="setpane-umum">
+                <div class="card-head"><span>UMUM</span></div>
+                <label class="set-row"><span>Kota shalat</span>
+                  <select id="setting-prayer-city" class="select">
+                    <option>Depok</option><option>Jakarta</option><option>Bogor</option><option>Tangerang</option><option>Bekasi</option><option>Bandung</option><option>Surabaya</option><option>Yogyakarta</option><option>Semarang</option><option>Medan</option><option>Palembang</option><option>Batam</option><option>Makassar</option><option>Denpasar</option>
+                  </select>
+                </label>
+                <label class="set-row"><span>Suara pengingat shalat</span><input type="checkbox" id="setting-prayer-sound" class="switch" /></label>
+                <label class="set-row"><span>Autostart Windows</span><input type="checkbox" id="setting-autostart" class="switch" /></label>
+                <label class="set-row col"><span>Gemini API Key (Wanna)</span><input id="setting-gemini-key" type="password" class="text-input" placeholder="AIzaSy…" /></label>
+              </div>
+              <div class="set-foot">
+                <div class="set-row"><span id="setting-app-version">Nomad v0.3.0</span><button id="btn-check-update" class="mini-btn accent">Cek update</button></div>
+                <div id="setting-update-status" class="card-sub"></div>
+              </div>
             </div>
           </div>
         </section>
       </div>
+
+      <div id="glyph-pop" class="glyph-pop" hidden></div>
 
       <!-- Volume HUD -->
       <div id="volume-hud" class="volume-hud">

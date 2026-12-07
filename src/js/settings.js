@@ -7,18 +7,20 @@
 
 import { getAutostartStatus, setAutostart, getAppVersion, checkForUpdate, installUpdate } from "./tauri-bridge.js";
 
+/* Nusa theme set (MIT, adapted). Themes tint cards/accents only —
+   the Notch pill itself always stays solid black. */
 export const THEMES = [
-  { id: "nomad", name: "Nomad", bg: "#000000", surface: "#141519", accent: "#93ff92" },
-  { id: "midnight", name: "Midnight", bg: "#05070f", surface: "#101527", accent: "#6ea8ff" },
-  { id: "ember", name: "Ember", bg: "#0d0603", surface: "#1e120a", accent: "#ff9a3d" },
-  { id: "rose", name: "Rose", bg: "#0f0509", surface: "#20101a", accent: "#ff6b9d" },
-  { id: "violet", name: "Violet", bg: "#090512", surface: "#17102b", accent: "#a78bfa" },
-  { id: "teal", name: "Teal", bg: "#03100f", surface: "#0a201e", accent: "#2dd4bf" },
-  { id: "forest", name: "Forest", bg: "#04100a", surface: "#0c2015", accent: "#4ade80" },
-  { id: "amber", name: "Amber", bg: "#100b02", surface: "#211806", accent: "#fbbf24" },
-  { id: "crimson", name: "Crimson", bg: "#100304", surface: "#22090c", accent: "#ff3b30" },
-  { id: "slate", name: "Slate", bg: "#07090c", surface: "#141a21", accent: "#94a3b8" },
-  { id: "ocean", name: "Ocean", bg: "#020b12", surface: "#081c2b", accent: "#38bdf8" }
+  { id: "classic", name: "Classic", surface: "#0f0f11", accent: "#93ff92" },
+  { id: "midnight", name: "Midnight", surface: "#101527", accent: "#6ea8ff" },
+  { id: "tokyo-night", name: "Tokyo Night", surface: "#16161e", accent: "#7aa2f7" },
+  { id: "nord", name: "Nord", surface: "#2e3440", accent: "#88c0d0" },
+  { id: "dracula", name: "Dracula", surface: "#282a36", accent: "#bd93f9" },
+  { id: "gruvbox", name: "Gruvbox", surface: "#282828", accent: "#fabd2f" },
+  { id: "rose-pine", name: "Rosé Pine", surface: "#191724", accent: "#ebbcba" },
+  { id: "sunset", name: "Sunset", surface: "#1e120a", accent: "#ff9a3d" },
+  { id: "forest", name: "Forest", surface: "#0c2015", accent: "#4ade80" },
+  { id: "ocean", name: "Ocean", surface: "#081c2b", accent: "#38bdf8" },
+  { id: "mono", name: "Mono", surface: "#141414", accent: "#f2f2f3" }
 ];
 
 export class SettingsManager {
@@ -27,7 +29,7 @@ export class SettingsManager {
     this.onSettingsChange = options.onSettingsChange || (() => {});
     this.storageKey = "nomad_user_settings";
     this.defaultSettings = {
-      theme: "nomad",
+      theme: "classic",
       style: "notch", // notch | capsule | island
       city: localStorage.getItem("nomad_prayer_city") || "Depok",
       prayerSound: true,
@@ -69,8 +71,9 @@ export class SettingsManager {
 
   applyTheme() {
     const theme = THEMES.find((t) => t.id === this.settings.theme) || THEMES[0];
+    this.settings.theme = theme.id;
     const root = document.documentElement;
-    root.style.setProperty("--bg-notch", theme.bg);
+    root.style.setProperty("--card", theme.surface);
     root.style.setProperty("--surface", theme.surface);
     root.style.setProperty("--accent", theme.accent);
     if (this.dom.themeGrid) {
@@ -140,6 +143,15 @@ export class SettingsManager {
   }
 
   setupEventListeners() {
+    document.querySelectorAll(".set-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".set-tab").forEach((t) => t.classList.toggle("active", t === tab));
+        document.querySelectorAll(".set-pane").forEach((pane) => {
+          pane.classList.toggle("active", pane.id === `setpane-${tab.dataset.setpane}`);
+        });
+        if (window.nomadApp) window.nomadApp.refit();
+      });
+    });
     if (this.dom.styleSeg) {
       this.dom.styleSeg.querySelectorAll("button").forEach((b) => {
         b.addEventListener("click", () => {

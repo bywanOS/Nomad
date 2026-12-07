@@ -21,17 +21,11 @@ import { WaterTracker } from "./water.js";
 import { PomodoroTimer } from "./pomodoro.js";
 import { SettingsManager } from "./settings.js";
 
-export const PAGE_SIZES = {
-  home: { w: 520, h: 178 },
-  dashboard: { w: 540, h: 192 },
-  tasks: { w: 540, h: 238 },
-  notes: { w: 540, h: 238 },
-  shelf: { w: 520, h: 222 },
-  islamic: { w: 520, h: 212 },
-  health: { w: 520, h: 204 },
-  system: { w: 540, h: 192 },
-  agent: { w: 540, h: 248 },
-  settings: { w: 540, h: 256 }
+/* Width per page; height is measured from real content at runtime
+   (fitExpanded, like the Space) — no guessed page heights. */
+export const PAGE_WIDTHS = {
+  home: 540, dashboard: 540, tasks: 540, notes: 540, shelf: 540,
+  islamic: 540, health: 540, system: 540, agent: 540, settings: 540
 };
 const IDLE_H = 30;
 
@@ -79,7 +73,7 @@ class NomadApp {
     this.taskManager = new TaskManager({ showToast: (m) => this.showToast(m) });
     this.prayerTimes = new PrayerTimes({
       showToast: (m) => this.showToast(m),
-      onTick: (next) => { this.prayerState = next; this.renderIdle(); }
+      onTick: (next) => { this.prayerState = next; this.renderIdle(); this.renderTodayLines(); }
     });
     this.quickNotes = new QuickNotes({ showToast: (m) => this.showToast(m) });
     this.wanna = new WannaAgent({
@@ -106,6 +100,8 @@ class NomadApp {
     });
 
     this.setupWater();
+    this.setupGlyphPop();
+    this.renderHomeCalendar();
     this.setupNavigation();
     this.setupHover();
     this.setupDraggable();
@@ -120,6 +116,7 @@ class NomadApp {
     setInterval(() => this.fetchTelemetry(), 30000);
     this.setActiveTab("home");
     this.applySize(false);
+    this.previewHook();
     console.log("[NOMAD] Frontend ready (Poni scale, fit-content pages).");
   }
 
@@ -154,60 +151,44 @@ class NomadApp {
   }
 
   idleWidth() {
-    const s = this.settings ? this.settings.settings : { standby: false, idleBlocks: {} };
-    if (s.standby) return 190;
-    const blocks = s.idleBlocks || {};
-    const music = this.mediaState.playing && blocks.music !== false;
-    const slot2 = this.slot2Visible();
-    if (music && slot2) return 420;
-    if (music) return 300;
-    if (slot2) return 430;
-    return 330;
+    const bar = document.getElementById("idle-bar");
+    if (!bar) return 260;
+    const prev = this.dom.container.style.width;
+    this.dom.container.style.width = "max-content";
+    const w = Math.ceil(bar.scrollWidth) + 2;
+    this.dom.container.style.width = prev;
+    return Math.max(96, Math.min(460, w));
   }
 
-  slot2Visible() {
-    const s = this.settings ? this.settings.settings : { standby: false, idleBlocks: {} };
-    if (s.standby) return false;
-    const blocks = s.idleBlocks || {};
-    if (this.agentProcessing && blocks.agent !== false) return true;
-    if (this.pomoRunning && blocks.pomodoro !== false) return true;
-    if (this.prayerState && blocks.prayer !== false && this.prayerState.remainingSec <= 3600) return true;
-    return false;
-  }
 
   renderIdle() {
     if (!this.dom.container || this.isExpanded) return;
     const s = this.settings ? this.settings.settings : { standby: false, idleBlocks: {} };
     const blocks = s.idleBlocks || {};
-    const music = !s.standby && this.mediaState.playing && blocks.music !== false;
+    // One focus only. Priority: agent > pomodoro > prayer (<=60m) > music > greeting.
+    let focus = "greeting";
+    if (s.standby) focus = "standby";
+    else if (this.agentProcessing && blocks.agent !== false) focus = "agent";
+    else if (this.pomoRunning && blocks.pomodoro !== false) focus = "pomo";
+    else if (this.prayerState && blocks.prayer !== false && this.prayerState.remainingSec <= 3600) focus = "prayer";
+    else if (this.mediaState.playing && blocks.music !== false) focus = "music";
 
+    const showGreeting = focus === "greeting" || focus === "standby";
     if (this.dom.greeting) {
-      this.dom.greeting.textContent = music
-        ? (this.mediaState.title || "Now playing")
-        : s.standby
-          ? this.clockText()
-          : this.greetingText();
-      this.dom.greeting.hidden = !s.standby && !music && blocks.greeting === false;
+      this.dom.greeting.textContent = focus === "standby" ? this.clockText() : this.greetingText();
+      this.dom.greeting.hidden = !showGreeting || (focus === "greeting" && blocks.greeting === false);
     }
     if (this.dom.idleDate) {
       const now = new Date();
-      this.dom.idleDate.textContent = music
-        ? (this.mediaState.artist || "")
-        : now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-      this.dom.idleDate.hidden = s.standby || (!music && blocks.greeting === false);
+      this.dom.idleDate.textContent = "· " + now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
+      this.dom.idleDate.hidden = focus !== "greeting" || blocks.greeting === false;
     }
-    if (this.dom.idleCover) this.dom.idleCover.hidden = !music;
-    if (this.dom.idleWave) this.dom.idleWave.hidden = !music;
-
-    // Live Activities slot 2: agent > pomodoro > prayer countdown (<=60m).
-    const showAgent = !s.standby && this.agentProcessing && blocks.agent !== false;
-    const showPomo = !showAgent && !s.standby && this.pomoRunning && blocks.pomodoro !== false;
-    const showPrayer = !showAgent && !showPomo && !s.standby && blocks.prayer !== false &&
-      this.prayerState && this.prayerState.remainingSec <= 3600;
-    if (this.dom.pillAgent) this.dom.pillAgent.hidden = !showAgent;
-    if (this.dom.pillPomo) this.dom.pillPomo.hidden = !showPomo;
-    if (this.dom.pillPrayer) this.dom.pillPrayer.hidden = !showPrayer;
-    if (this.dom.idleSlot2) this.dom.idleSlot2.hidden = !(showAgent || showPomo || showPrayer);
+    if (this.dom.idleCover) this.dom.idleCover.hidden = focus !== "music";
+    if (this.dom.idleWave) this.dom.idleWave.hidden = focus !== "music";
+    if (this.dom.pillAgent) this.dom.pillAgent.hidden = focus !== "agent";
+    if (this.dom.pillPomo) this.dom.pillPomo.hidden = focus !== "pomo";
+    if (this.dom.pillPrayer) this.dom.pillPrayer.hidden = focus !== "prayer";
+    if (this.dom.idleSlot2) this.dom.idleSlot2.hidden = !(focus === "agent" || focus === "pomo" || focus === "prayer");
 
     this.applySize(false);
   }
@@ -236,14 +217,32 @@ class NomadApp {
   applySize(expanded) {
     const c = this.dom.container;
     if (!c) return;
-    const size = expanded ? (PAGE_SIZES[this.activeTab] || PAGE_SIZES.home) : { w: this.idleWidth(), h: IDLE_H };
-    const key = `${size.w}x${size.h}:${expanded}:${this.xOffset}`;
+    let w, h;
+    if (expanded) {
+      w = PAGE_WIDTHS[this.activeTab] || 540;
+      // Measure real content height at target width, then lock it in.
+      const prevW = c.style.width, prevH = c.style.height, prevT = c.style.transition;
+      c.style.transition = "none";
+      c.style.width = `${w}px`;
+      c.style.height = "auto";
+      h = Math.min(400, Math.ceil(c.scrollHeight));
+      c.style.width = prevW; c.style.height = prevH;
+      void c.offsetHeight;
+      c.style.transition = prevT;
+    } else {
+      w = this.idleWidth();
+      h = IDLE_H;
+    }
+    const key = `${w}x${h}:${expanded}:${this.xOffset}`;
     if (key === this._lastSizeKey) return; // no DOM write, no IPC when unchanged
     this._lastSizeKey = key;
-    c.style.width = `${size.w}px`;
-    c.style.height = `${size.h}px`;
-    setNotchExpanded(size.w, size.h, expanded, this.xOffset);
+    c.style.width = `${w}px`;
+    c.style.height = `${h}px`;
+    setNotchExpanded(w, h, expanded, this.xOffset);
   }
+
+  /** Re-measure after async content lands (weather, prayer, lyrics). */
+  refit() { if (this.isExpanded) this.applySize(true); }
 
   setupNavigation() {
     document.querySelectorAll(".nomad-tab-btn").forEach((btn) => {
@@ -270,6 +269,8 @@ class NomadApp {
     });
     if (this.dom.btnGear) this.dom.btnGear.classList.toggle("active", tabName === "settings");
     if (tabName === "tasks" && this.taskManager) this.taskManager.renderTasks();
+    if (tabName === "notes" && this.quickNotes) this.quickNotes.refreshClipboard();
+    this.renderTodayLines();
     if (this.system) this.system.setExpanded(this.isExpanded && tabName === "system");
     if (this.isExpanded) this.applySize(true);
   }
@@ -279,6 +280,8 @@ class NomadApp {
     if (!c) return;
     c.addEventListener("mouseenter", () => {
       clearTimeout(this.leaveTimeout);
+      clearTimeout(this.enterTimeout);
+      this.enterTimeout = setTimeout(() => {
       if (!this.isExpanded) {
         this.isExpanded = true;
         c.classList.remove("collapsed");
@@ -289,8 +292,11 @@ class NomadApp {
         if (this.activeTab === "tasks") this.taskManager.renderTasks();
         if (this.system) this.system.setExpanded(this.activeTab === "system");
       }
+      }, 110);
     });
     c.addEventListener("mouseleave", () => {
+      clearTimeout(this.enterTimeout);
+      this.hideGlyphPop();
       if (!this.isExpanded) return;
       this.leaveTimeout = setTimeout(() => {
         this.isExpanded = false;
@@ -337,6 +343,65 @@ class NomadApp {
     });
   }
 
+  setupGlyphPop() {
+    const pop = document.getElementById("glyph-pop");
+    if (!pop || !this.dom.glyph) return;
+    this.dom.glyph.style.cursor = "pointer";
+    document.addEventListener("click", (e) => {
+      const slot = e.target.closest ? e.target.closest("[data-glyph-slot]") : null;
+      if (slot) {
+        e.stopPropagation();
+        if (!pop.hidden) { pop.hidden = true; return; }
+        const b = this.currentBattery, w = this.currentWifi;
+        pop.innerHTML =
+          `<div>Baterai <b>${b.percentage}%</b>${b.is_charging ? " · ngecas" : ""}</div>` +
+          `<div>Wi-Fi <b>${w.connected ? (w.ssid || "tersambung") : "putus"}</b>${w.connected ? ` · sinyal ${w.signal}%` : ""}</div>`;
+        pop.hidden = false;
+        this.fetchTelemetry();
+      } else if (!pop.hidden && !pop.contains(e.target)) {
+        pop.hidden = true;
+      }
+    });
+  }
+
+  hideGlyphPop() {
+    const pop = document.getElementById("glyph-pop");
+    if (pop) pop.hidden = true;
+  }
+
+  renderHomeCalendar() {
+    const row = document.getElementById("home-week-row");
+    if (!row) return;
+    const now = new Date();
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    const names = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+    row.innerHTML = names.map((n, i) => {
+      const d = new Date(monday); d.setDate(monday.getDate() + i);
+      const today = d.toDateString() === now.toDateString();
+      return `<span class="week-day${today ? " today" : ""}">${n}<b>${d.getDate()}</b></span>`;
+    }).join("");
+    this.renderTodayLines();
+  }
+
+  renderTodayLines() {
+    const lines = [];
+    if (this.prayerState && this.prayerState.name) {
+      const mins = Math.max(0, Math.round(this.prayerState.remainingSec / 60));
+      const label = { Fajr: "Subuh", Sunrise: "Terbit", Dhuhr: "Dzuhur", Asr: "Ashar", Maghrib: "Maghrib", Isha: "Isya" }[this.prayerState.name] || this.prayerState.name;
+      lines.push(`<div class="today-line prayer-line"><span class="dot"></span>${label} ${(this.prayerState.time || "").replace(":", ".")} · ${mins} mnt lagi</div>`);
+    }
+    const tasks = (this.taskManager ? this.taskManager.tasks : []).filter((t) => !t.completed).slice(0, 2);
+    tasks.forEach((t) => {
+      lines.push(`<div class="today-line"><span class="dot"></span>${t.dueTime ? t.dueTime + " · " : ""}${String(t.title).replace(/</g, "&lt;")}</div>`);
+    });
+    if (!lines.length) lines.push(`<div class="today-line"><span class="dot"></span>Hari ini bersih, Mr Wan.</div>`);
+    ["home-today-lines", "dash-today-lines"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = lines.join("");
+    });
+  }
+
   setupWater() {
     const bind = (id, fn) => {
       const el = document.getElementById(id);
@@ -377,6 +442,31 @@ class NomadApp {
       isOffline: !navigator.onLine,
       isDisconnected: !this.currentWifi.connected
     });
+  }
+
+  previewHook() {
+    if (window.__TAURI_INTERNALS__) return;
+    const q = new URLSearchParams(location.search);
+    if (!q.has("page") && !q.has("idle")) return;
+    document.body.style.background = "#23262e";
+    if (q.get("mock") === "music") {
+      this.mediaState = { playing: true, title: "Mock Song", artist: "Mock Artist" };
+      if (this.mediaPlayer) this.mediaPlayer.mockPlaying();
+    }
+    if (q.get("mock") === "prayer") {
+      this.prayerState = { name: "Maghrib", time: "18.12", remainingSec: 2520 };
+      const pt = document.getElementById("pill-prayer-text");
+      if (pt) pt.textContent = "Maghrib 42m";
+    }
+    if (q.has("idle")) { this.renderIdle(); return; }
+    const page = q.get("page") || "home";
+    this.isExpanded = true;
+    this.dom.container.classList.remove("collapsed");
+    this.dom.container.classList.add("expanded");
+    this.moveGlyph(true);
+    this.setActiveTab(page);
+    this.applySize(true);
+    setTimeout(() => this.applySize(true), 600);
   }
 
   showToast(msg) {

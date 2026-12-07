@@ -34,10 +34,8 @@ export class QuickNotes {
   }
 
   init() {
-    if (this.notes.length === 0) {
-      this.createNote("Ide Projek Nomad", "# Catatan Cepat Nomad\n\n- Desain notch top-center super clean\n- Integrasi Wanna & Jadwal Shalat\n- Auto-sync to-do list lokal.");
-    }
     this.setupEventListeners();
+    this.renderClipStrip();
     this.renderNotesList();
     this.loadActiveNote();
   }
@@ -76,7 +74,7 @@ export class QuickNotes {
         const content = this.dom.textarea ? this.dom.textarea.value : "";
         if (content && navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(content)
-            .then(() => this.showToast("Catatan kesalin, Mr Wan."))
+            .then(() => { this.pushClip(content); this.showToast("Catatan kesalin, Mr Wan."); })
             .catch(() => this.showToast("Clipboard tidak bisa diakses di sini."));
         }
       });
@@ -87,7 +85,7 @@ export class QuickNotes {
         const content = this.dom.textarea ? this.dom.textarea.value : "";
         if (!content) return;
         navigator.clipboard.writeText(content).then(() => {
-          this.showToast("Catatan berhasil disalin ke clipboard!");
+          this.pushClip(content); this.showToast("Catatan kesalin, Mr Wan.");
         }).catch(() => {
           this.showToast("Gagal menyalin catatan");
         });
@@ -126,6 +124,45 @@ export class QuickNotes {
         }
       });
     }
+  }
+
+  clipHistory() {
+    try { return JSON.parse(localStorage.getItem("nomad_clip_history") || "[]"); } catch (e) { return []; }
+  }
+
+  pushClip(text) {
+    const t = String(text).trim();
+    if (!t) return;
+    const hist = [t, ...this.clipHistory().filter((x) => x !== t)].slice(0, 3);
+    try { localStorage.setItem("nomad_clip_history", JSON.stringify(hist)); } catch (e) {}
+    this.renderClipStrip();
+  }
+
+  renderClipStrip() {
+    const strip = document.getElementById("clip-strip");
+    if (!strip) return;
+    const hist = this.clipHistory();
+    strip.innerHTML = hist.length
+      ? hist.map((t, i) => `<button class="clip-item" data-clip="${i}" title="Klik buat salin lagi">${t.replace(/</g, "&lt;").slice(0, 42)}</button>`).join("")
+      : `<div class="card-sub">Belum ada salinan.</div>`;
+    strip.querySelectorAll("[data-clip]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const text = hist[parseInt(btn.dataset.clip, 10)];
+        if (text && navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(() => this.showToast("Kesalin lagi, Mr Wan."));
+        }
+      });
+    });
+  }
+
+  /** Best-effort: pull current clipboard text into the strip when Note opens. */
+  async refreshClipboard() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const text = await navigator.clipboard.readText();
+        if (text && text.trim()) this.pushClip(text);
+      }
+    } catch (e) { /* permission denied: strip keeps local history */ }
   }
 
   loadNotes() {

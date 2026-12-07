@@ -45,14 +45,6 @@ export class TaskManager {
   }
 
   init() {
-    if (this.tasks.length === 0) {
-      this.tasks = [
-        { id: "1", title: "Review animasi pill & notch physics", priority: "high", dueTime: "10:00", completed: false, createdAt: Date.now() - 3600000 },
-        { id: "2", title: "Coba Wanna: masukkan task dengan bahasa santai", priority: "medium", dueTime: "14:30", completed: false, createdAt: Date.now() - 1800000 },
-        { id: "3", title: "Cek jadwal adzan & hitung mundur waktu shalat", priority: "low", dueTime: "18:00", completed: true, createdAt: Date.now() - 7200000 }
-      ];
-      this.saveTasks();
-    }
 
     this.setupEventListeners();
     this.renderTasks();

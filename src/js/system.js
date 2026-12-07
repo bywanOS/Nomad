@@ -37,7 +37,7 @@ export class SystemTracker {
 
   init() {
     if (this.dom.sourceInfo) {
-      this.dom.sourceInfo.textContent = isTauri() ? "Data asli via Tauri" : "Preview browser — data asli hanya di app";
+      this.dom.sourceInfo.textContent = isTauri() ? "" : "preview";
     }
     if (!isTauri()) this.renderUnavailable();
     // No polling at startup: metrics only run while the System page is

@@ -105,6 +105,12 @@ export class PrayerTimes {
       const deg = qiblaBearing(c.lat, c.lon);
       const dir = deg >= 270 && deg < 315 ? "Barat Laut" : deg >= 315 || deg < 45 ? "Utara" : deg < 135 ? "Timur" : deg < 225 ? "Selatan" : "Barat";
       this.dom.qibla.textContent = `Kiblat ${deg}° ${dir}`;
+      const needle = document.getElementById("qibla-needle");
+      if (needle) needle.style.transform = `rotate(${deg}deg)`;
+      const degEl = document.getElementById("qibla-deg");
+      if (degEl) degEl.textContent = `Kiblat ${deg}°`;
+      const dirEl = document.getElementById("qibla-dir");
+      if (dirEl) dirEl.textContent = `${dir} dari ${c.name}`;
     }
     try {
       const hijri = new Intl.DateTimeFormat("id-ID-u-ca-islamic", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
@@ -247,6 +253,7 @@ export class PrayerTimes {
       if (el) el.textContent = this.timings && this.timings[p] ? this.timings[p] : "--:--";
     });
     this.calculateNextPrayer();
+    if (window.nomadApp) window.nomadApp.refit();
   }
 
   notifyPrayer(prayerKey, timeStr) {

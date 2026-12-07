@@ -1,8 +1,8 @@
 /**
  * NOMAD - Home media (Windows SMTC via Tauri bridge) + LRCLIB lyrics.
  * No synth/demo tracks. Wave bars are a playing indicator (not audio-reactive:
- * SMTC gives no PCM/thumbnail/position, so accent hue derives from the track
- * title and lyric sync is approximated from when the track was first seen).
+ * SMTC gives no PCM/thumbnail/position, so the cover stays neutral with a
+ * source badge and lyric sync is approximated from when the track was seen).
  * Volume HUD: real level only if backend exposes get_volume/set_volume.
  */
 
@@ -51,7 +51,7 @@ export class MediaPlayer {
   }
 
   init() {
-    this.buildWave(this.dom.wave, 18);
+    this.buildWave(this.dom.wave, 5);
     this.buildWave(this.dom.idleWave, 5);
     if (this.dom.btnPlay) this.dom.btnPlay.addEventListener("click", () => this.togglePlay());
     if (this.dom.btnPrev) this.dom.btnPrev.addEventListener("click", () => this.prevTrack());
@@ -84,24 +84,21 @@ export class MediaPlayer {
     });
   }
 
-  accentFor(title) {
-    let h = 0;
-    for (let i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) % 360;
-    return `hsl(${h} 70% 55%)`;
-  }
 
   renderEmpty() {
     this.isPlaying = false;
     if (this.dom.title) this.dom.title.textContent = isTauri() ? "Tidak ada media aktif" : "Media hanya di app Windows";
     if (this.dom.artist) this.dom.artist.textContent = isTauri() ? "Putar musik di Spotify / YouTube / browser" : "Preview browser: SMTC tidak tersedia";
     if (this.dom.curTime) this.dom.curTime.textContent = "0:00";
-    if (this.dom.durTime) this.dom.durTime.textContent = "--:--";
+    if (this.dom.durTime) this.dom.durTime.textContent = "-0:00";
     if (this.dom.progress) this.dom.progress.style.width = "0%";
     this.setPlayIcon(false);
     this.setWavePlaying(false);
     if (this.dom.pillMusic) this.dom.pillMusic.classList.remove("active");
-    if (this.dom.lyrics) this.dom.lyrics.style.display = "none";
-    if (this.dom.noLyrics) this.dom.noLyrics.style.display = "";
+    if (this.dom.wave) this.dom.wave.hidden = true;
+    const badge = document.getElementById("media-source-badge");
+    if (badge) badge.hidden = true;
+    this.syncHomeSide(true);
     this.onStateChange({ playing: false, title: "" });
   }
 
@@ -149,15 +146,19 @@ export class MediaPlayer {
           this.plainLyrics = "";
           this.fetchLrclibLyrics(session.title, session.artist || "");
         }
-        const accent = this.accentFor(session.title);
-        document.documentElement.style.setProperty("--album-accent", accent);
         if (this.dom.title) this.dom.title.textContent = session.title;
         if (this.dom.artist) {
           const app = session.source_app ? session.source_app.split("!")[0].split(".exe")[0] : "";
           this.dom.artist.textContent = [session.artist, session.album, app].filter(Boolean).join(" • ") || "Windows Media";
         }
-        if (this.dom.albumArt) this.dom.albumArt.style.background = `linear-gradient(135deg, ${accent}, #111)`;
-        if (this.dom.idleCover) this.dom.idleCover.style.background = `linear-gradient(135deg, ${accent}, #111)`;
+        const badge = document.getElementById("media-source-badge");
+        if (badge) {
+          const app = session.source_app ? session.source_app.split("!")[0].split(".exe")[0] : "";
+          badge.textContent = app;
+          badge.hidden = !app;
+        }
+        if (this.dom.wave) this.dom.wave.hidden = !this.isPlaying;
+        this.syncHomeSide();
         this.setPlayIcon(this.isPlaying);
         this.setWavePlaying(this.isPlaying);
         if (this.dom.pillMusic) this.dom.pillMusic.classList.toggle("active", this.isPlaying);
@@ -262,18 +263,50 @@ export class MediaPlayer {
       this.dom.lyrics.innerHTML = windowLines
         .map((l) => `<div class="lyric-line${l === this.syncedLyrics[idx] ? " active" : ""}">${l.text.replace(/</g, "&lt;")}</div>`)
         .join("");
-      this.dom.lyrics.style.display = "";
-      if (this.dom.noLyrics) this.dom.noLyrics.style.display = "none";
+      this.syncHomeSide();
       if (this.dom.curTime) this.dom.curTime.textContent = this.formatTime(elapsed);
       const last = this.syncedLyrics[this.syncedLyrics.length - 1];
-      if (this.dom.durTime && last) this.dom.durTime.textContent = this.formatTime(last.time);
+      if (this.dom.durTime && last) this.dom.durTime.textContent = "-" + this.formatTime(Math.max(0, last.time - elapsed));
       if (this.dom.progress && last) this.dom.progress.style.width = `${Math.min(100, (elapsed / last.time) * 100)}%`;
     } else if (this.plainLyrics) {
       this.dom.lyrics.innerHTML = this.plainLyrics.split("\n").slice(0, 4)
         .map((l) => `<div class="lyric-line">${l.replace(/</g, "&lt;")}</div>`).join("");
-      this.dom.lyrics.style.display = "";
-      if (this.dom.noLyrics) this.dom.noLyrics.style.display = "none";
+      this.syncHomeSide();
     }
+  }
+
+  /** Right column: lyrics while music plays, week calendar + today otherwise. */
+  syncHomeSide(forceCalendar = false) {
+    const cal = document.getElementById("home-calendar");
+    const hasLyrics = this.syncedLyrics.length > 0 || Boolean(this.plainLyrics);
+    const active = this.isPlaying || this.isWindowsMedia;
+    const showLyrics = !forceCalendar && active && hasLyrics;
+    const showNoLyrics = !forceCalendar && active && !hasLyrics && Boolean(this.trackKey);
+    if (cal) cal.style.display = (showLyrics || showNoLyrics) ? "none" : "";
+    if (this.dom.lyrics) this.dom.lyrics.style.display = showLyrics ? "" : "none";
+    if (this.dom.noLyrics) this.dom.noLyrics.style.display = showNoLyrics ? "" : "none";
+    if (window.nomadApp) window.nomadApp.refit();
+  }
+
+  mockPlaying() {
+    this.isWindowsMedia = true;
+    this.isPlaying = true;
+    this.trackKey = "mock";
+    this.trackSeenAt = Date.now() - 42000;
+    if (this.dom.title) this.dom.title.textContent = "Mock Song — Judul Panjang Sekali Biar Kepotong Rapi";
+    if (this.dom.artist) this.dom.artist.textContent = "Mock Artist";
+    const badge = document.getElementById("media-source-badge");
+    if (badge) { badge.textContent = "Spotify"; badge.hidden = false; }
+    if (this.dom.wave) this.dom.wave.hidden = false;
+    this.setPlayIcon(true);
+    this.setWavePlaying(true);
+    this.syncedLyrics = [
+      { time: 40, text: "baris lirik sebelumnya" },
+      { time: 42, text: "baris lirik yang lagi jalan" },
+      { time: 90, text: "baris berikutnya" },
+      { time: 210, text: "akhir lagu" }
+    ];
+    this.renderLyrics();
   }
 
   formatTime(seconds) {

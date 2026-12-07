@@ -184,7 +184,9 @@ export class WannaAgent {
 
   setCatState(state) {
     if (!this.dom.catAvatar) return;
-    this.dom.catAvatar.className = `cat-avatar-wrap state-${state}`;
+    this.dom.catAvatar.className = `cat-avatar state-${state}`;
+    const holo = document.getElementById("agent-holo");
+    if (holo) holo.hidden = state !== "thinking";
   }
 
   formatText(txt) {

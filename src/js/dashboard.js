@@ -93,15 +93,6 @@ export class DashboardWidget {
       });
     }
 
-    // Only real toggles live here (keep-awake/lock/snip via bridge).
-    // Fake visual toggles (wifi/bt/dark/mic/sound) were removed.
-    const btnMeeting = document.getElementById("btn-dash-meeting");
-    if (btnMeeting) {
-      btnMeeting.addEventListener("click", () => {
-        const label = document.getElementById("dash-meeting-label");
-        if (label) label.textContent = "Demo: belum tersambung kalender";
-      });
-    }
   }
 
   setupAppLaunchers() {
