@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Syntax-check JS modules
+        run: |
+          for f in src/js/*.js scripts/*.cjs vite.config.js; do
+            echo "node --check $f"
+            node --check "$f"
+          done
+
+      - name: Build frontend
+        run: npm run build
+
+  rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # Binary icons are not in the repo; regenerate the standard Tauri
+      # icon set from the owner's cat SVG (non-square, so pad with contain).
+      - name: Generate icons
+        run: npx tauri icon src/assets/icon-cat.svg --fit contain
+
+      # tauri-build expects the frontend dist to exist during cargo check.
+      - name: Build frontend
+        run: npm run build
+
+      # src-tauri/.cargo/config.toml holds machine-local linker paths from
+      # the owner's laptop; they do not exist on the CI runner.
+      - name: Drop machine-local cargo config
+        shell: pwsh
+        run: Remove-Item -Force -ErrorAction SilentlyContinue src-tauri/.cargo/config.toml
+
+      - name: Cargo check
+        run: cargo check --manifest-path src-tauri/Cargo.toml

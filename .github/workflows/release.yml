@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # Binary icons are not in the repo; regenerate the standard Tauri
+      # icon set from the owner's cat SVG (non-square, so pad with contain).
+      - name: Generate icons
+        run: npx tauri icon src/assets/icon-cat.svg --fit contain
+
+      # src-tauri/.cargo/config.toml holds machine-local linker paths from
+      # the owner's laptop; they do not exist on the CI runner.
+      - name: Drop machine-local cargo config
+        shell: pwsh
+        run: Remove-Item -Force -ErrorAction SilentlyContinue src-tauri/.cargo/config.toml
+
+      - name: Build and publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "NOMAD v__VERSION__"
+          releaseBody: "NOMAD - Notch On-Demand Application Desktop. Download the NSIS installer below; installed copies update in-app."
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
