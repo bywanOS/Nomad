@@ -85,7 +85,7 @@ export async function getAppVersion() {
       return await getVersion();
     } catch (e) {}
   }
-  return "0.4.0";
+  return "0.4.1";
 }
 
 /**
