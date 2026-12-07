@@ -185,6 +185,11 @@ export class SettingsManager {
     this.dom.idlePos.forEach((sel) => {
       sel.value = this.settings.idleLayout[sel.dataset.pos] || "none";
     });
+    const previewLabel = { none: "", time: formatIdleTime(new Date(), this.settings.timeFormat), date: "Mon 7", prayer: "Maghrib 42m", pomodoro: "25:00", music: "♪ ▂▅▃", agent: "Wanna", glyph: "◉" };
+    IDLE_POSITIONS.forEach((pos) => {
+      const el = document.getElementById(`idle-preview-${pos}`);
+      if (el) el.textContent = previewLabel[this.settings.idleLayout[pos]] || "";
+    });
     if (this.dom.styleSeg) {
       this.dom.styleSeg.querySelectorAll("button").forEach((b) => {
         b.classList.toggle("active", b.dataset.style === this.settings.style);

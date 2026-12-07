@@ -331,3 +331,17 @@ button:disabled{opacity:.45;cursor:default}
   .notch-container{transition:none}
   .wave.playing .wave-bar,.agent-dot,.cat-pupil{animation:none}
 }
+
+/* Settings dense fill + idle preview (20:04 correction) */
+.settings-panel{min-height:0}
+.settings-side .side-foot{margin-top:auto;border-top:1px solid var(--line);padding:8px 2px 2px;display:flex;flex-direction:column;gap:5px}
+.side-ver{font-size:10px;color:var(--muted);font-weight:600;padding:0 5px}
+.side-update{width:100%;justify-content:center}
+.idle-preview{display:flex;align-items:center;gap:8px;padding:5px 0 2px}
+.idle-preview-pill{display:inline-flex;align-items:center;gap:8px;background:#000;border:1px solid var(--line);border-radius:0 0 12px 12px;padding:4px 12px;font-size:10.5px;font-weight:650;color:var(--ink);min-height:22px}
+.idle-preview-pill:empty{display:none}
+
+.set-tab{flex-direction:column;align-items:flex-start;gap:1px;padding:8px}
+.set-tab-main{font-size:11px;font-weight:650}
+.set-tab-sub{font-size:9px;color:var(--faint);font-weight:500}
+.set-tab.active .set-tab-sub{color:#555}

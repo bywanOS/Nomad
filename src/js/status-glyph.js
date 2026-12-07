@@ -83,21 +83,18 @@ export function updateStatusGlyph(prefix = "status", state = {}) {
   }
   if (wifi1) {
     const col = wifiLevel >= 1 && !isDisconnected ? activeColor : inactiveColor;
-    wifi1.setAttribute("fill", col);
+    wifi1.setAttribute("fill", "none");
     wifi1.setAttribute("stroke", col);
-    wifi1.style.fill = col;
   }
   if (wifi2) {
     const col = wifiLevel >= 2 && !isDisconnected ? activeColor : inactiveColor;
-    wifi2.setAttribute("fill", col);
+    wifi2.setAttribute("fill", "none");
     wifi2.setAttribute("stroke", col);
-    wifi2.style.fill = col;
   }
   if (wifi3) {
     const col = wifiLevel >= 3 && !isDisconnected ? activeColor : inactiveColor;
-    wifi3.setAttribute("fill", col);
+    wifi3.setAttribute("fill", "none");
     wifi3.setAttribute("stroke", col);
-    wifi3.style.fill = col;
   }
 
   // Wi-Fi Disconnected Slash
