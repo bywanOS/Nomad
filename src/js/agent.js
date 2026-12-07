@@ -18,6 +18,7 @@ export class WannaAgent {
     this.storageKey = "nomad_gemini_api_key";
     this.apiKey = localStorage.getItem(this.storageKey) || "";
     this.onProcessing = options.onProcessing || (() => {});
+    this.persona = "wanna"; this.callName = "Mr Wan"; this.greetingLang = "id";
     this.memoryKey = "nomad_wanna_memory";
     this.memory = this.loadMemory();
 
@@ -41,6 +42,13 @@ export class WannaAgent {
     this.setupEventListeners();
     this.restoreMemory();
   }
+
+  setPersona(persona, callName, greetingLang) {
+    if (persona) this.persona = persona;
+    if (callName) this.callName = callName;
+    if (greetingLang) this.greetingLang = greetingLang;
+  }
+  personaName() { return this.persona === "allfaa" ? "ALLFAA" : "Wanna"; }
 
   loadMemory() {
     try {
@@ -217,7 +225,7 @@ export class WannaAgent {
 
   async callGeminiApi(prompt) {
     const history = this.memory.slice(-8).map((m) => `${m.role === "user" ? "Mr Wan" : "Wanna"}: ${m.text}`).join("\n");
-    const systemPrompt = `You are Wanna, Mr Wan's personal agent inside Nomad. Speak casual Indonesian, refer to yourself as "gw", call the user "Mr Wan". Short, direct, no filler. Recent conversation:\n${history}
+    const systemPrompt = `You are ${this.personaName()}, ${this.callName}'s personal agent inside Nomad. Speak ${this.greetingLang === 'en' ? 'casual English' : 'casual Indonesian'}, refer to yourself as "gw", call the user "Mr Wan". Short, direct, no filler. Recent conversation:\n${history}
 Analyze the user's message. If they mention tasks to add or things they need to get done, extract them into structured task items.
 Format your output strictly as a JSON object:
 {

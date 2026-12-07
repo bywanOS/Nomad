@@ -46,6 +46,9 @@ export class PrayerTimes {
     this.showToast = options.showToast || console.log;
     this.city = options.city || localStorage.getItem("nomad_prayer_city") || "Depok";
     this.soundEnabled = options.soundEnabled !== false;
+    this.method = options.method || "kemenag";
+    this.remindMin = options.remindMin || 0;
+    this.remindedPrayers = new Set();
     this.onTick = options.onTick || (() => {});
     this.timings = null; // null until Kemenag data arrives (no hardcoded fake times)
     this.labels = { Fajr: "Subuh", Sunrise: "Terbit", Dhuhr: "Dzuhur", Asr: "Ashar", Maghrib: "Maghrib", Isha: "Isya" };
@@ -93,6 +96,13 @@ export class PrayerTimes {
   }
 
   setSoundEnabled(enabled) { this.soundEnabled = Boolean(enabled); }
+  setRemindMin(min) { this.remindMin = Number(min) || 0; }
+  setMethod(method) {
+    if (!method || method === this.method) return;
+    this.method = method;
+    this.renderStatic();
+    this.loadCachedOrFetch();
+  }
 
   coords() {
     return CITY_COORDS[this.city.toLowerCase().trim()] || CITY_COORDS.depok;
@@ -133,7 +143,7 @@ export class PrayerTimes {
   }
 
   async loadCachedOrFetch() {
-    const cacheKey = `nomad_prayer_kemenag_${this.city.toLowerCase()}_${this.todayKey()}`;
+    const cacheKey = `nomad_prayer_${this.method}_${this.city.toLowerCase()}_${this.todayKey()}`;
     try {
       const cached = localStorage.getItem(cacheKey);
       if (cached) {
@@ -146,6 +156,25 @@ export class PrayerTimes {
   }
 
   async fetchPrayerTimes(cacheKey) {
+    if (this.method !== "kemenag") {
+      try {
+        const c = this.coords();
+        const url = `https://api.aladhan.com/v1/timings?latitude=${c.lat}&longitude=${c.lon}&method=${encodeURIComponent(this.method)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        const j = json && json.data && json.data.timings;
+        if (!j) throw new Error("Jadwal kosong");
+        const clean = (v) => String(v).slice(0, 5);
+        this.timings = { Fajr: clean(j.Fajr), Sunrise: clean(j.Sunrise), Dhuhr: clean(j.Dhuhr), Asr: clean(j.Asr), Maghrib: clean(j.Maghrib), Isha: clean(j.Isha) };
+        localStorage.setItem(cacheKey, JSON.stringify(this.timings));
+        this.updateUI();
+      } catch (e) {
+        console.warn("[PrayerTimes] Aladhan fetch failed:", e);
+        if (this.dom.nextPrayerLabel) this.dom.nextPrayerLabel.textContent = "Jadwal belum termuat (offline?)";
+        this.updateUI();
+      }
+      return;
+    }
     try {
       // Resolve Kemenag city id via MyQuran search, cached per city.
       const idKey = `nomad_myquran_id_${this.city.toLowerCase()}`;
@@ -202,6 +231,11 @@ export class PrayerTimes {
       if (!timeStr) continue;
       const [h, m] = timeStr.split(":").map(Number);
       const targetSec = h * 3600 + m * 60;
+      if (this.remindMin > 0 && targetSec - curSec > 0 && targetSec - curSec <= this.remindMin * 60 && !this.remindedPrayers.has(p)) {
+        this.remindedPrayers.add(p);
+        this.showToast(`${this.labels[p]} ${Math.ceil((targetSec - curSec) / 60)} menit lagi, Mr Wan.`);
+        if (this.soundEnabled) this.playAdhanChime();
+      }
       if (Math.abs(curSec - targetSec) < 2 && !this.alertedPrayers.has(p)) {
         this.alertedPrayers.add(p);
         this.notifyPrayer(p, timeStr);

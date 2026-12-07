@@ -22,6 +22,7 @@ export class MediaPlayer {
     this.lyricTimer = null;
     this.volume = null; // null = backend has no volume command
     this.hudTimer = null;
+    this.waveEnabled = true; this.lyricsEnabled = true; this.hudEnabled = true;
 
     this.dom = {
       title: document.getElementById("track-title"),
@@ -76,6 +77,14 @@ export class MediaPlayer {
     const dot = document.createElement("span");
     dot.className = "wave-dot";
     el.appendChild(dot);
+  }
+
+  setToggles({ wave, lyrics, hud } = {}) {
+    if (wave !== undefined) this.waveEnabled = Boolean(wave);
+    if (lyrics !== undefined) this.lyricsEnabled = Boolean(lyrics);
+    if (hud !== undefined) this.hudEnabled = Boolean(hud);
+    [this.dom.wave, this.dom.idleWave].forEach((el) => { if (el) el.style.display = this.waveEnabled ? "" : "none"; });
+    this.syncHomeSide(!this.isPlaying);
   }
 
   setWavePlaying(playing) {
@@ -203,7 +212,7 @@ export class MediaPlayer {
     const next = Math.max(0, Math.min(100, this.volume + delta));
     const applied = await setSystemVolume(next);
     this.volume = applied === null ? next : applied;
-    this.showHud(this.volume);
+    if (this.hudEnabled) this.showHud(this.volume);
   }
 
   showHud(level) {
@@ -280,8 +289,8 @@ export class MediaPlayer {
     const cal = document.getElementById("home-calendar");
     const hasLyrics = this.syncedLyrics.length > 0 || Boolean(this.plainLyrics);
     const active = this.isPlaying || this.isWindowsMedia;
-    const showLyrics = !forceCalendar && active && hasLyrics;
-    const showNoLyrics = !forceCalendar && active && !hasLyrics && Boolean(this.trackKey);
+    const showLyrics = this.lyricsEnabled && !forceCalendar && active && hasLyrics;
+    const showNoLyrics = this.lyricsEnabled && !forceCalendar && active && !hasLyrics && Boolean(this.trackKey);
     if (cal) cal.style.display = (showLyrics || showNoLyrics) ? "none" : "";
     if (this.dom.lyrics) this.dom.lyrics.style.display = showLyrics ? "" : "none";
     if (this.dom.noLyrics) this.dom.noLyrics.style.display = showNoLyrics ? "" : "none";

@@ -65,6 +65,16 @@ export class PomodoroTimer {
     });
   }
 
+  setDurations(focusMin, breakMin) {
+    this.modes.focus.duration = (Number(focusMin) || 25) * 60;
+    this.modes.shortBreak.duration = (Number(breakMin) || 5) * 60;
+    if (!this.isRunning) {
+      this.totalDuration = this.modes[this.currentMode].duration;
+      this.timeLeft = this.totalDuration;
+      this.updateDisplay();
+    }
+  }
+
   switchMode(modeKey) {
     if (!this.modes[modeKey]) return;
     this.currentMode = modeKey;

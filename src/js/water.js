@@ -54,6 +54,11 @@ export class WaterTracker {
     this.drink(this.state.bottleSize);
   }
 
+  setReminder(minutes) {
+    this.state.reminderMinutes = Number(minutes) || 45;
+    this.saveState();
+  }
+
   setGoal(goalMl) {
     this.state.goal = goalMl;
     this.saveState();

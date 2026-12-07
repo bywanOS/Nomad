@@ -85,7 +85,7 @@ export async function getAppVersion() {
       return await getVersion();
     } catch (e) {}
   }
-  return "0.3.1";
+  return "0.4.0";
 }
 
 /**
@@ -284,4 +284,13 @@ export async function openWorkspaceWindow() {
     }
   }
   window.open("workspace.html", "_blank", "width=960,height=620");
+}
+
+export async function setAlwaysOnTop(enable) {
+  if (!isTauri()) return null;
+  return invokeCommand("set_always_on_top", { enable: Boolean(enable) });
+}
+export async function setClickThrough(enable) {
+  if (!isTauri()) return null;
+  return invokeCommand("set_click_through", { enable: Boolean(enable) });
 }

@@ -345,3 +345,20 @@ button:disabled{opacity:.45;cursor:default}
 .set-tab-main{font-size:11px;font-weight:650}
 .set-tab-sub{font-size:9px;color:var(--faint);font-weight:500}
 .set-tab.active .set-tab-sub{color:#555}
+
+/* Settings kaya fitur (v0.4.0): 9 tab rapat, kontrol nyata */
+.settings-layout{grid-template-columns:112px 1fr}
+.settings-side{gap:1px;padding:6px}
+.set-tab{flex-direction:row;align-items:center;padding:5px 8px;font-size:10.5px}
+.module-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
+.module-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;padding:4.5px 0;color:var(--ink)}
+.range{width:130px;accent-color:var(--accent)}
+.color-input{width:34px;height:22px;border:1px solid var(--line);border-radius:6px;background:#0a0a0c;padding:1px;cursor:pointer}
+.text-input.small{width:110px}
+.style-notch .notch-base{border-radius:0 0 var(--pill-radius,13px) var(--pill-radius,13px)}
+.style-capsule .notch-base,.style-island .notch-base{border-radius:var(--pill-radius,13px)}
+.idle-bar{height:var(--idle-h,26px)}
+.notch-container.away .idle-bar{opacity:0}
+.notch-container.away .notch-base{border-radius:0 0 6px 6px}
+body.no-clipboard-strip #clip-strip{display:none}
+body.no-quota-rings #scene-system .ring-row{display:none}

@@ -67,7 +67,19 @@ export class SettingsManager {
       standby: false,
       timeFormat: "dot24",
       idleLayout: { left: "none", center: "time", right: "glyph" },
-      idleBlocks: { time: true, music: true, prayer: true, pomodoro: true, agent: true }
+      idleBlocks: { time: true, music: true, prayer: true, pomodoro: true, agent: true },
+      position: "center", accent: "#93ff92", radius: 15, idleSize: 26,
+      hoverDelay: 110, awaySec: 0,
+      modules: { home: true, dashboard: true, tasks: true, notes: true, shelf: true, islamic: true, health: true, system: true, agent: true },
+      musicWave: true, musicLyrics: true, musicHud: true,
+      prayerMethod: "kemenag", prayerCountdown: true, prayerRemindMin: 0,
+      waterGoal: 2000, waterInterval: 45, pomoFocus: 25, pomoBreak: 5,
+      agentPersona: "wanna", agentStatus: true,
+      alwaysTop: true, clickThrough: false, trimOnCollapse: true, swipePages: true,
+      greetingLang: "id", callName: "Mr Wan",
+      showVerse: true, showQibla: true, showHijri: true,
+      bottleSize: 500, pomoSound: true, agentChips: true,
+      dayProgress: true, clipboardStrip: true, quotaRings: true
     };
     this.settings = this.loadSettings();
     this.dom = {
@@ -101,7 +113,7 @@ export class SettingsManager {
           const v = parsed.idleLayout && parsed.idleLayout[pos];
           if (valid.has(v)) layout[pos] = v;
         });
-        return { ...this.defaultSettings, ...parsed, idleLayout: layout, idleBlocks: { ...this.defaultSettings.idleBlocks, ...savedBlocks } };
+        return { ...this.defaultSettings, ...parsed, idleLayout: layout, idleBlocks: { ...this.defaultSettings.idleBlocks, ...savedBlocks }, modules: { ...this.defaultSettings.modules, ...(parsed.modules || {}) } };
       }
     } catch (e) {}
     return { ...this.defaultSettings, idleLayout: { ...this.defaultSettings.idleLayout }, idleBlocks: { ...this.defaultSettings.idleBlocks } };
@@ -128,6 +140,8 @@ export class SettingsManager {
 
   init() {
     this.buildIdlePosSelects();
+    this.buildModuleGrid();
+    this.bindGenericControls();
     this.buildThemeGrid();
     this.applyTheme();
     this.applyToDOM();
@@ -173,6 +187,120 @@ export class SettingsManager {
     });
   }
 
+  buildModuleGrid() {
+    const grid = document.getElementById("setting-module-grid");
+    if (!grid) return;
+    const names = { home: "Home", dashboard: "Dashboard", tasks: "ToDo", notes: "Note", shelf: "Shelf", islamic: "Islamic", health: "Health", system: "System", agent: "Agent" };
+    grid.innerHTML = Object.entries(names).map(([id, name]) =>
+      `<label class="module-row"><span>${name}</span><input type="checkbox" class="switch module-toggle" data-module="${id}" /></label>`).join("");
+    grid.querySelectorAll(".module-toggle").forEach((cb) => {
+      cb.checked = this.settings.modules[cb.dataset.module] !== false;
+      cb.addEventListener("change", () => {
+        this.settings.modules[cb.dataset.module] = cb.checked;
+        this.saveSettings();
+      });
+    });
+  }
+
+  /* Generic controls: id -> settings key + type. Every control writes
+     through saveSettings -> app.applySettings, so nothing is decorative. */
+  bindGenericControls() {
+    const map = {
+      "setting-position": ["position", "value"],
+      "setting-accent": ["accent", "value"],
+      "setting-radius": ["radius", "number"],
+      "setting-idle-size": ["idleSize", "number"],
+      "setting-hover-delay": ["hoverDelay", "number"],
+      "setting-away": ["awaySec", "number"],
+      "setting-music-wave": ["musicWave", "checked"],
+      "setting-music-lyrics": ["musicLyrics", "checked"],
+      "setting-music-hud": ["musicHud", "checked"],
+      "setting-prayer-method": ["prayerMethod", "value"],
+      "setting-prayer-countdown": ["prayerCountdown", "checked"],
+      "setting-prayer-remind": ["prayerRemindMin", "number"],
+      "setting-water-goal": ["waterGoal", "number"],
+      "setting-water-interval": ["waterInterval", "number"],
+      "setting-pomo-focus": ["pomoFocus", "number"],
+      "setting-pomo-break": ["pomoBreak", "number"],
+      "setting-agent-persona": ["agentPersona", "value"],
+      "setting-agent-status": ["agentStatus", "checked"],
+      "setting-always-top": ["alwaysTop", "checked"],
+      "setting-click-through": ["clickThrough", "checked"],
+      "setting-trim": ["trimOnCollapse", "checked"],
+      "setting-swipe": ["swipePages", "checked"],
+      "setting-greeting-lang": ["greetingLang", "value"],
+      "setting-call-name": ["callName", "value"],
+      "setting-show-verse": ["showVerse", "checked"],
+      "setting-show-qibla": ["showQibla", "checked"],
+      "setting-show-hijri": ["showHijri", "checked"],
+      "setting-bottle-size": ["bottleSize", "number"],
+      "setting-pomo-sound": ["pomoSound", "checked"],
+      "setting-agent-chips": ["agentChips", "checked"],
+      "setting-day-progress": ["dayProgress", "checked"],
+      "setting-clipboard": ["clipboardStrip", "checked"],
+      "setting-quota-rings": ["quotaRings", "checked"]
+    };
+    this._genericMap = map;
+    Object.entries(map).forEach(([id, [key, type]]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("change", () => {
+        this.settings[key] = type === "checked" ? el.checked : type === "number" ? Number(el.value) : el.value;
+        this.applyToDOM();
+        this.saveSettings();
+      });
+      if (el.type === "range" || el.type === "color") {
+        el.addEventListener("input", () => {
+          this.settings[key] = type === "number" ? Number(el.value) : el.value;
+          this.applyToDOM();
+          this.saveSettings();
+        });
+      }
+    });
+    const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
+    click("btn-modules-all", () => { Object.keys(this.settings.modules).forEach((k) => this.settings.modules[k] = true); this.applyToDOM(); this.saveSettings(); });
+    click("btn-modules-min", () => { Object.keys(this.settings.modules).forEach((k) => this.settings.modules[k] = ["home","tasks","islamic","agent"].includes(k)); this.applyToDOM(); this.saveSettings(); });
+    click("btn-clear-memory", () => { localStorage.removeItem("nomad_wanna_memory"); this.showToast("Ingatan chat dihapus, " + (this.settings.callName || "Mr Wan") + "."); });
+    click("btn-set-play", () => document.getElementById("btn-media-play")?.click());
+    click("btn-set-prev", () => document.getElementById("btn-media-prev")?.click());
+    click("btn-set-next", () => document.getElementById("btn-media-next")?.click());
+    const bright = document.getElementById("setting-brightness");
+    if (bright) {
+      import("./tauri-bridge.js").then(async ({ invokeCommand, isTauri }) => {
+        const label = document.getElementById("setting-brightness-val");
+        if (!isTauri()) { if (label) label.textContent = "n/a"; bright.disabled = true; return; }
+        const cur = await invokeCommand("get_brightness");
+        const val = typeof cur === "number" ? cur : cur && cur.percent;
+        if (val == null) { if (label) label.textContent = "n/a"; bright.disabled = true; return; }
+        bright.value = val; if (label) label.textContent = val + "%";
+        bright.addEventListener("input", async () => {
+          await invokeCommand("set_brightness", { percent: Number(bright.value) });
+          if (label) label.textContent = bright.value + "%";
+        });
+      });
+    }
+    const trimBtn = document.getElementById("btn-trim-now");
+    if (trimBtn) trimBtn.addEventListener("click", async () => {
+      const { trimMemory } = await import("./tauri-bridge.js");
+      await trimMemory();
+      this.showToast("Memory di-trim, " + (this.settings.callName || "Mr Wan") + ".");
+    });
+    const vol = document.getElementById("setting-volume");
+    if (vol) {
+      import("./tauri-bridge.js").then(async ({ getSystemVolume, setSystemVolume }) => {
+        const v = await getSystemVolume();
+        const label = document.getElementById("setting-volume-val");
+        if (v === null) { if (label) label.textContent = "n/a"; vol.disabled = true; return; }
+        vol.value = v; if (label) label.textContent = v + "%";
+        vol.addEventListener("input", async () => {
+          const applied = await setSystemVolume(Number(vol.value));
+          if (label) label.textContent = (applied === null ? vol.value : applied) + "%";
+        });
+      });
+    }
+  }
+
+
   applyToDOM() {
     if (this.dom.selectCity) this.dom.selectCity.value = this.settings.city;
     if (this.dom.togglePrayerSound) this.dom.togglePrayerSound.checked = this.settings.prayerSound;
@@ -196,6 +324,21 @@ export class SettingsManager {
       });
     }
     if (this.dom.geminiKey) this.dom.geminiKey.value = localStorage.getItem("nomad_gemini_api_key") || "";
+    if (this._genericMap) {
+      Object.entries(this._genericMap).forEach(([id, [key, type]]) => {
+        const el = document.getElementById(id);
+        if (!el || document.activeElement === el) return;
+        if (type === "checked") el.checked = Boolean(this.settings[key]);
+        else el.value = this.settings[key];
+      });
+    }
+    const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setText("setting-radius-val", `${this.settings.radius}px`);
+    setText("setting-idle-size-val", `${this.settings.idleSize}px`);
+    setText("setting-hover-val", `${this.settings.hoverDelay}ms`);
+    document.querySelectorAll(".module-toggle").forEach((cb) => {
+      cb.checked = this.settings.modules[cb.dataset.module] !== false;
+    });
   }
 
   setUpdateStatus(text) {

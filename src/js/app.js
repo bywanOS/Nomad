@@ -6,7 +6,7 @@
  * expanded, offsetX) — backend adapts to { width, height, expanded }.
  */
 
-import { setNotchExpanded, getBatteryStatus, getWifiStatus, closeApp, trimMemory } from "./tauri-bridge.js";
+import { setNotchExpanded, getBatteryStatus, getWifiStatus, closeApp, trimMemory, setAlwaysOnTop, setClickThrough } from "./tauri-bridge.js";
 import { updateStatusGlyph } from "./status-glyph.js";
 import { mountIcons } from "./icons.js";
 import { TaskManager } from "./tasks.js";
@@ -27,7 +27,7 @@ export const PAGE_WIDTHS = {
   home: 540, dashboard: 540, tasks: 540, notes: 540, shelf: 540,
   islamic: 540, health: 540, system: 540, agent: 540, settings: 540
 };
-const IDLE_H = 26;
+let IDLE_H = 26;
 
 class NomadApp {
   constructor() {
@@ -129,16 +129,73 @@ class NomadApp {
     if (c) {
       c.classList.remove("style-notch", "style-capsule", "style-island");
       c.classList.add(`style-${s.style || "notch"}`);
+      c.style.setProperty("--pill-radius", `${s.radius || 15}px`);
+      c.style.setProperty("--idle-h", `${s.idleSize || 26}px`);
+      if (s.accent) document.documentElement.style.setProperty("--accent", s.accent);
+    }
+    IDLE_H = s.idleSize || 26;
+    this.hoverDelay = s.hoverDelay ?? 110;
+    this.awaySec = s.awaySec || 0;
+    this.trimOnCollapse = s.trimOnCollapse !== false;
+    this.swipePages = s.swipePages !== false;
+    // Position presets (drag still fine-tunes; preset wins on change)
+    const posOffset = { left: -460, center: 0, right: 460 }[s.position || "center"];
+    if (posOffset !== undefined && this._lastPosition !== s.position) {
+      this._lastPosition = s.position;
+      this.xOffset = posOffset;
+      localStorage.setItem("nomad_notch_x_offset", this.xOffset);
+      this._lastSizeKey = null;
+    }
+    // Modules in nav
+    document.querySelectorAll(".nomad-tab-btn").forEach((b) => {
+      const on = !s.modules || s.modules[b.dataset.tab] !== false;
+      b.style.display = on ? "" : "none";
+    });
+    if (s.modules && s.modules[this.activeTab] === false && this.activeTab !== "settings") {
+      this.setActiveTab("home");
     }
     if (this.prayerTimes) {
       this.prayerTimes.setCity(s.city);
       this.prayerTimes.setSoundEnabled(s.prayerSound);
+      this.prayerTimes.setMethod(s.prayerMethod || "kemenag");
+      this.prayerTimes.setRemindMin(s.prayerRemindMin || 0);
     }
+    this.prayerCountdown = s.prayerCountdown !== false;
+    this.agentStatusPill = s.agentStatus !== false;
     if (this.dashboard) this.dashboard.setCity(s.city);
+    if (this.mediaPlayer) this.mediaPlayer.setToggles({ wave: s.musicWave, lyrics: s.musicLyrics, hud: s.musicHud });
+    if (this.water) { this.water.setGoal(s.waterGoal || 2000); this.water.setReminder(s.waterInterval || 45); this.renderWater(); }
+    if (this.pomodoro) this.pomodoro.setDurations(s.pomoFocus || 25, s.pomoBreak || 5);
+    if (this.wanna) this.wanna.setPersona(s.agentPersona, s.callName, s.greetingLang);
+    const vis = (sel, on) => document.querySelectorAll(sel).forEach((el) => el.style.display = on === false ? "none" : "");
+    vis(".verse", s.showVerse); vis(".qibla-row", s.showQibla);
+    vis("#prayer-hijri-date", s.showHijri);
+    vis(".agent-quick-chip", s.agentChips);
+    vis("#day-progress-fill", s.dayProgress);
+    if (this.water && s.bottleSize) this.water.state.bottleSize = s.bottleSize;
+    if (this.pomodoro) this.pomodoro.soundEnabled = s.pomoSound !== false;
+    document.body.classList.toggle("no-clipboard-strip", s.clipboardStrip === false);
+    document.body.classList.toggle("no-quota-rings", s.quotaRings === false);
+    setAlwaysOnTop(s.alwaysTop !== false);
+    setClickThrough(Boolean(s.clickThrough) && !this.isExpanded);
+    this.clickThroughIdle = Boolean(s.clickThrough);
+    this.scheduleAway();
     this._lastClockText = null;
     this.updateClock();
     this.renderIdle();
     this.applySize(this.isExpanded);
+  }
+
+  scheduleAway() {
+    clearTimeout(this.awayTimeout);
+    if (!this.awaySec || this.isExpanded) return;
+    this.awayTimeout = setTimeout(() => {
+      if (!this.isExpanded && this.dom.container) {
+        this.dom.container.classList.add("away");
+        this._lastSizeKey = null;
+        this.applySize(false);
+      }
+    }, this.awaySec * 1000);
   }
 
   /** Single glyph element (no duplicate ring): move between idle/top slots. */
@@ -172,7 +229,7 @@ class NomadApp {
     let event = null;
     if (!s.standby && this.agentProcessing) event = "agent";
     else if (!s.standby && this.pomoRunning) event = "pomodoro";
-    else if (!s.standby && this.prayerState && this.prayerState.remainingSec <= 3600) event = "prayer";
+    else if (!s.standby && this.prayerCountdown !== false && this.prayerState && this.prayerState.remainingSec <= 3600) event = "prayer";
 
     const placed = { ...layout };
     if (event) {
@@ -271,6 +328,8 @@ class NomadApp {
       c.style.width = prevW; c.style.height = prevH;
       void c.offsetHeight;
       c.style.transition = prevT;
+    } else if (c.classList.contains("away")) {
+      w = 64; h = 8;
     } else {
       w = this.idleWidth();
       h = IDLE_H;
@@ -299,6 +358,18 @@ class NomadApp {
         this.setActiveTab(this.activeTab === "settings" ? "home" : "settings");
       });
     }
+    // Wheel / horizontal swipe over expanded pill switches visible pages.
+    let wheelLock = 0;
+    this.dom.container.addEventListener("wheel", (e) => {
+      if (!this.isExpanded || this.swipePages === false) return;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+      if (Math.abs(delta) < 24 || Date.now() - wheelLock < 350) return;
+      wheelLock = Date.now();
+      const tabs = [...document.querySelectorAll(".nomad-tab-btn")].filter((b) => b.style.display !== "none").map((b) => b.dataset.tab);
+      const i = tabs.indexOf(this.activeTab);
+      const next = tabs[(i + (delta > 0 ? 1 : -1) + tabs.length) % tabs.length];
+      if (next) this.setActiveTab(next);
+    }, { passive: true });
   }
 
   setActiveTab(tabName) {
@@ -322,6 +393,9 @@ class NomadApp {
     if (!c) return;
     c.addEventListener("mouseenter", () => {
       clearTimeout(this.leaveTimeout);
+      clearTimeout(this.awayTimeout);
+      if (c.classList.contains("away")) { c.classList.remove("away"); this._lastSizeKey = null; this.renderIdle(); }
+      setClickThrough(false);
       clearTimeout(this.enterTimeout);
       this.enterTimeout = setTimeout(() => {
       if (!this.isExpanded) {
@@ -334,7 +408,7 @@ class NomadApp {
         if (this.activeTab === "tasks") this.taskManager.renderTasks();
         if (this.system) this.system.setExpanded(this.activeTab === "system");
       }
-      }, 110);
+      }, this.hoverDelay ?? 110);
     });
     c.addEventListener("mouseleave", () => {
       clearTimeout(this.enterTimeout);
@@ -347,7 +421,7 @@ class NomadApp {
         this.moveGlyph(false);
         if (this.system) this.system.setExpanded(false);
         setTimeout(() => {
-          if (!this.isExpanded) { this.renderIdle(); trimMemory(); }
+          if (!this.isExpanded) { this.renderIdle(); if (this.trimOnCollapse !== false) trimMemory(); this.scheduleAway(); if (this.clickThroughIdle) setClickThrough(true); }
         }, 340);
         this.applySize(false);
       }, 250);

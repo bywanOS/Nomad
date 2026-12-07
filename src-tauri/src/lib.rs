@@ -571,6 +571,18 @@ fn trim_memory() {
 }
 
 #[tauri::command]
+fn set_always_on_top(window: tauri::WebviewWindow, enable: bool) -> Result<bool, String> {
+    window.set_always_on_top(enable).map_err(|e| e.to_string())?;
+    Ok(enable)
+}
+
+#[tauri::command]
+fn set_click_through(window: tauri::WebviewWindow, enable: bool) -> Result<bool, String> {
+    window.set_ignore_cursor_events(enable).map_err(|e| e.to_string())?;
+    Ok(enable)
+}
+
+#[tauri::command]
 fn minimize_window(window: tauri::WebviewWindow) {
     log_debug("minimize_window called");
     let _ = window.minimize();
@@ -934,6 +946,8 @@ pub fn run() {
             media_prev,
             set_notch_expanded,
             trim_memory,
+            set_always_on_top,
+            set_click_through,
             minimize_window,
             close_window,
             get_autostart_status,

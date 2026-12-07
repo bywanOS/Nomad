@@ -350,61 +350,135 @@
         </section>
 
         <!-- SETTINGS (gear only) -->
-        <section id="scene-settings" class="scene-pane">
+<section id="scene-settings" class="scene-pane">
           <div class="settings-layout">
             <div class="card settings-side">
               <div class="side-title">NOMAD</div>
-              <button class="set-tab active" data-setpane="tampilan"><span class="set-tab-main">Tampilan</span><span class="set-tab-sub">Tema · gaya pill</span></button>
-              <button class="set-tab" data-setpane="idle"><span class="set-tab-main">Idle</span><span class="set-tab-sub">Jam · blocks</span></button>
-              <button class="set-tab" data-setpane="umum"><span class="set-tab-main">Umum</span><span class="set-tab-sub">Shalat · Wanna</span></button>
+              <button class="set-tab active" data-setpane="tampilan">Tampilan</button>
+              <button class="set-tab" data-setpane="idle">Idle</button>
+              <button class="set-tab" data-setpane="modul">Modul</button>
+              <button class="set-tab" data-setpane="musik">Musik</button>
+              <button class="set-tab" data-setpane="shalat">Shalat</button>
+              <button class="set-tab" data-setpane="kesehatan">Kesehatan</button>
+              <button class="set-tab" data-setpane="agent">Agent</button>
+              <button class="set-tab" data-setpane="sistem">Sistem</button>
+              <button class="set-tab" data-setpane="umum">Umum</button>
               <div class="side-foot">
-                <div class="side-ver" id="setting-app-version">Nomad v0.3.1</div>
+                <div class="side-ver" id="setting-app-version">Nomad v0.4.0</div>
                 <button id="btn-check-update" class="mini-btn accent side-update">Cek update</button>
                 <div id="setting-update-status" class="card-sub"></div>
               </div>
             </div>
             <div class="card settings-panel">
               <div class="set-pane active" id="setpane-tampilan">
+                <div class="card-head"><span>GAYA PILL</span></div>
+                <div id="setting-style-seg" class="seg">
+                  <button data-style="notch">Notch</button><button data-style="capsule">Capsule</button><button data-style="island">Island</button>
+                </div>
+                <label class="set-row"><span>Posisi pill</span>
+                  <select id="setting-position" class="select"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label>
                 <div class="card-head"><span>TEMA</span></div>
                 <div id="setting-theme-grid" class="theme-grid"></div>
-                <div class="card-head" style="margin-top:9px"><span>GAYA PILL</span></div>
-                <div id="setting-style-seg" class="seg">
-                  <button data-style="notch">Notch</button>
-                  <button data-style="capsule">Capsule</button>
-                  <button data-style="island">Island</button>
-                </div>
-                <label class="set-row"><span>Standby (pill cuma jam + glyph)</span><input type="checkbox" id="setting-standby" class="switch" /></label>
+                <label class="set-row"><span>Aksen warna</span><input type="color" id="setting-accent" class="color-input" value="#93ff92" /></label>
+                <label class="set-row"><span>Radius pill <b id="setting-radius-val">15px</b></span><input type="range" id="setting-radius" min="8" max="24" step="1" class="range" /></label>
+                <label class="set-row"><span>Tinggi idle <b id="setting-idle-size-val">26px</b></span><input type="range" id="setting-idle-size" min="22" max="34" step="1" class="range" /></label>
               </div>
               <div class="set-pane" id="setpane-idle">
                 <div class="card-head"><span>FORMAT JAM</span></div>
                 <label class="set-row"><span>Tampilan jam idle</span>
                   <select id="setting-time-format" class="select">
-                    <option value="dot24">19.59</option>
-                    <option value="colon24">19:59</option>
-                    <option value="ampm">7:59 PM</option>
-                    <option value="seconds">19.59.42</option>
-                    <option value="time-date">19.59 · Mon 7</option>
-                    <option value="date-time">Mon 7 · 19.59</option>
-                  </select>
-                </label>
+                    <option value="dot24">19.59</option><option value="colon24">19:59</option><option value="ampm">7:59 PM</option>
+                    <option value="seconds">19.59.42</option><option value="time-date">19.59 · Mon 7</option><option value="date-time">Mon 7 · 19.59</option>
+                  </select></label>
                 <div class="card-sub">Contoh: <b id="setting-time-preview" class="time-preview">--.--</b></div>
-                <div class="card-head" style="margin-top:9px"><span>IDLE BLOCKS — KIRI · TENGAH · KANAN</span></div>
+                <div class="card-head"><span>IDLE BLOCKS — KIRI · TENGAH · KANAN</span></div>
                 <label class="set-row"><span>Kiri</span><select id="setting-idle-left" class="select idle-pos-select" data-pos="left"></select></label>
                 <label class="set-row"><span>Tengah</span><select id="setting-idle-center" class="select idle-pos-select" data-pos="center"></select></label>
                 <label class="set-row"><span>Kanan</span><select id="setting-idle-right" class="select idle-pos-select" data-pos="right"></select></label>
                 <div class="idle-preview"><span class="idle-preview-pill"><span id="idle-preview-left"></span><span id="idle-preview-center">19.59</span><span id="idle-preview-right"></span></span><span class="card-sub">Pratinjau idle</span></div>
-                <div class="card-sub">Kejadian mendesak (Wanna mikir, pomodoro jalan, shalat ≤60 mnt) ngambil posisi tengah sementara, nggak numpuk.</div>
+                <label class="set-row"><span>Hover delay buka <b id="setting-hover-val">110ms</b></span><input type="range" id="setting-hover-delay" min="0" max="600" step="10" class="range" /></label>
+                <label class="set-row"><span>Away: ciut jadi garis</span>
+                  <select id="setting-away" class="select"><option value="0">Mati</option><option value="30">30 detik</option><option value="60">1 menit</option><option value="300">5 menit</option></select></label>
+                <label class="set-row"><span>Standby (pill cuma jam + glyph)</span><input type="checkbox" id="setting-standby" class="switch" /></label>
+              </div>
+              <div class="set-pane" id="setpane-modul">
+                <div class="card-head"><span>HALAMAN DI NAV</span></div>
+                <div id="setting-module-grid" class="module-grid"></div>
+                <div class="card-sub">Matikan halaman yang nggak dipakai, nav jadi lebih ringkas. Settings selalu bisa dibuka dari gear.</div>
+                <div class="set-row"><span>Preset modul</span><span><button id="btn-modules-all" class="mini-btn">Semua</button> <button id="btn-modules-min" class="mini-btn">Ringkas</button></span></div>
+              </div>
+              <div class="set-pane" id="setpane-musik">
+                <div class="card-head"><span>MUSIK</span></div>
+                <label class="set-row"><span>Wave biru saat main</span><input type="checkbox" id="setting-music-wave" class="switch" /></label>
+                <label class="set-row"><span>Lirik tersinkron (LRCLIB)</span><input type="checkbox" id="setting-music-lyrics" class="switch" /></label>
+                <label class="set-row"><span>HUD volume</span><input type="checkbox" id="setting-music-hud" class="switch" /></label>
+                <label class="set-row"><span>Volume sistem <b id="setting-volume-val">–</b></span><input type="range" id="setting-volume" min="0" max="100" step="1" class="range" /></label>
+                <div class="card-sub">Cover asli dan wave audio-reaktif belum bisa: Windows SMTC tidak memberi thumbnail/PCM ke Nomad.</div>
+                <label class="set-row"><span>Kecerahan layar <b id="setting-brightness-val">–</b></span><input type="range" id="setting-brightness" min="10" max="100" step="1" class="range" /></label>
+                <div class="set-row"><span>Kontrol media</span><span><button id="btn-set-prev" class="mini-btn">Prev</button> <button id="btn-set-play" class="mini-btn">Play/Pause</button> <button id="btn-set-next" class="mini-btn">Next</button></span></div>
+              </div>
+              <div class="set-pane" id="setpane-shalat">
+                <div class="card-head"><span>SHALAT</span></div>
+                <label class="set-row"><span>Kota</span>
+                  <select id="setting-prayer-city" class="select">
+                    <option>Depok</option><option>Jakarta</option><option>Bogor</option><option>Tangerang</option><option>Bekasi</option><option>Bandung</option><option>Surabaya</option><option>Yogyakarta</option><option>Semarang</option><option>Medan</option><option>Palembang</option><option>Batam</option><option>Makassar</option><option>Denpasar</option>
+                  </select></label>
+                <label class="set-row"><span>Metode hitung</span>
+                  <select id="setting-prayer-method" class="select">
+                    <option value="kemenag">Kemenag RI (MyQuran)</option><option value="20">Kemenag (Aladhan)</option>
+                    <option value="3">Muslim World League</option><option value="2">ISNA</option><option value="5">Mesir</option><option value="4">Makkah</option>
+                  </select></label>
+                <label class="set-row"><span>Suara pengingat adzan</span><input type="checkbox" id="setting-prayer-sound" class="switch" /></label>
+                <label class="set-row"><span>Countdown shalat di idle</span><input type="checkbox" id="setting-prayer-countdown" class="switch" /></label>
+                <label class="set-row"><span>Ingatkan sebelum adzan</span>
+                  <select id="setting-prayer-remind" class="select"><option value="0">Pas adzan</option><option value="5">5 menit</option><option value="10">10 menit</option><option value="15">15 menit</option></select></label>
+                <label class="set-row"><span>Ayat harian di halaman Islamic</span><input type="checkbox" id="setting-show-verse" class="switch" /></label>
+                <label class="set-row"><span>Kompas kiblat</span><input type="checkbox" id="setting-show-qibla" class="switch" /></label>
+                <label class="set-row"><span>Tanggal Hijriah</span><input type="checkbox" id="setting-show-hijri" class="switch" /></label>
+              </div>
+              <div class="set-pane" id="setpane-kesehatan">
+                <div class="card-head"><span>AIR MINUM</span></div>
+                <label class="set-row"><span>Target harian</span>
+                  <select id="setting-water-goal" class="select"><option value="1500">1.500 mL</option><option value="2000">2.000 mL</option><option value="2500">2.500 mL</option><option value="3000">3.000 mL</option></select></label>
+                <label class="set-row"><span>Interval pengingat</span>
+                  <select id="setting-water-interval" class="select"><option value="30">30 menit</option><option value="45">45 menit</option><option value="60">60 menit</option><option value="90">90 menit</option></select></label>
+                <div class="card-head"><span>POMODORO</span></div>
+                <label class="set-row"><span>Fokus</span>
+                  <select id="setting-pomo-focus" class="select"><option value="15">15 menit</option><option value="25">25 menit</option><option value="50">50 menit</option></select></label>
+                <label class="set-row"><span>Istirahat</span>
+                  <select id="setting-pomo-break" class="select"><option value="5">5 menit</option><option value="10">10 menit</option><option value="15">15 menit</option></select></label>
+                <label class="set-row"><span>Ukuran botol</span>
+                  <select id="setting-bottle-size" class="select"><option value="350">350 mL</option><option value="500">500 mL</option><option value="750">750 mL</option><option value="1000">1.000 mL</option></select></label>
+                <label class="set-row"><span>Suara selesai pomodoro</span><input type="checkbox" id="setting-pomo-sound" class="switch" /></label>
+              </div>
+              <div class="set-pane" id="setpane-agent">
+                <div class="card-head"><span>AGENT DI PILL</span></div>
+                <label class="set-row"><span>Persona</span>
+                  <select id="setting-agent-persona" class="select"><option value="wanna">Wanna (desain)</option><option value="allfaa">ALLFAA (konten)</option></select></label>
+                <label class="set-row"><span>Status agent di pill ciut</span><input type="checkbox" id="setting-agent-status" class="switch" /></label>
+                <label class="set-row col"><span>Gemini API Key</span><input id="setting-gemini-key" type="password" class="text-input" placeholder="AIzaSy…" /></label>
+                <div class="card-sub">Chat lokal pakai Gemini + persona. Sambungan Talk menyusul, belum dipalsukan di sini.</div>
+                <label class="set-row"><span>Chip prompt cepat</span><input type="checkbox" id="setting-agent-chips" class="switch" /></label>
+                <div class="set-row"><span>Ingatan chat lokal</span><button id="btn-clear-memory" class="mini-btn">Hapus ingatan</button></div>
+              </div>
+              <div class="set-pane" id="setpane-sistem">
+                <div class="card-head"><span>SISTEM</span></div>
+                <label class="set-row"><span>Autostart Windows</span><input type="checkbox" id="setting-autostart" class="switch" /></label>
+                <label class="set-row"><span>Selalu di atas</span><input type="checkbox" id="setting-always-top" class="switch" /></label>
+                <label class="set-row"><span>Click-through saat ciut</span><input type="checkbox" id="setting-click-through" class="switch" /></label>
+                <label class="set-row"><span>Trim memory saat ciut</span><input type="checkbox" id="setting-trim" class="switch" /></label>
+                <label class="set-row"><span>Scroll / swipe ganti halaman</span><input type="checkbox" id="setting-swipe" class="switch" /></label>
+                <div class="set-row"><span>Bersihkan memory sekarang</span><button id="btn-trim-now" class="mini-btn">Trim</button></div>
               </div>
               <div class="set-pane" id="setpane-umum">
                 <div class="card-head"><span>UMUM</span></div>
-                <label class="set-row"><span>Kota shalat</span>
-                  <select id="setting-prayer-city" class="select">
-                    <option>Depok</option><option>Jakarta</option><option>Bogor</option><option>Tangerang</option><option>Bekasi</option><option>Bandung</option><option>Surabaya</option><option>Yogyakarta</option><option>Semarang</option><option>Medan</option><option>Palembang</option><option>Batam</option><option>Makassar</option><option>Denpasar</option>
-                  </select>
-                </label>
-                <label class="set-row"><span>Suara pengingat shalat</span><input type="checkbox" id="setting-prayer-sound" class="switch" /></label>
-                <label class="set-row"><span>Autostart Windows</span><input type="checkbox" id="setting-autostart" class="switch" /></label>
-                <label class="set-row col"><span>Gemini API Key (Wanna)</span><input id="setting-gemini-key" type="password" class="text-input" placeholder="AIzaSy…" /></label>
+                <label class="set-row"><span>Bahasa sapaan agent</span>
+                  <select id="setting-greeting-lang" class="select"><option value="id">Indonesia santai</option><option value="en">English casual</option></select></label>
+                <label class="set-row"><span>Panggilan</span><input id="setting-call-name" type="text" class="text-input small" value="Mr Wan" /></label>
+                <div class="card-sub">Nomad: notch on-demand, ringan, nempel bezel. Acuan fitur: Poni, Nusa, NotchNook, Alcove, BrimDeck, Raven, Gili — pola diambil, kode tertutup/GPL tidak disalin.</div>
+                <label class="set-row"><span>Day progress di Dashboard</span><input type="checkbox" id="setting-day-progress" class="switch" /></label>
+                <label class="set-row"><span>Clipboard klik-salin di Note</span><input type="checkbox" id="setting-clipboard" class="switch" /></label>
+                <label class="set-row"><span>Quota rings di System</span><input type="checkbox" id="setting-quota-rings" class="switch" /></label>
               </div>
             </div>
           </div>
