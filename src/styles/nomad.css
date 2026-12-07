@@ -18,28 +18,30 @@ button:disabled{opacity:.45;cursor:default}
   transition:width .38s cubic-bezier(.22,1.36,.36,1),height .38s cubic-bezier(.22,1.36,.36,1)}
 .notch-base{position:relative;width:100%;height:100%;background:#000;overflow:hidden;
   display:flex;flex-direction:column}
-.style-notch .notch-base{border-radius:0 0 15px 15px}
+.style-notch .notch-base{border-radius:0 0 13px 13px}
 .style-notch.expanded .notch-base{border-radius:0 0 24px 24px}
-.style-capsule .notch-base{border-radius:15px}
+.style-capsule .notch-base{border-radius:13px}
 .style-capsule.expanded .notch-base{border-radius:24px}
 .style-island{top:8px}
-.style-island .notch-base{border-radius:15px;background:rgba(0,0,0,.86);
+.style-island .notch-base{border-radius:13px;background:rgba(0,0,0,.86);
   backdrop-filter:blur(18px);border:1px solid var(--line)}
 .style-island.expanded .notch-base{border-radius:24px}
 
-/* Idle: one focus + glyph, fit-content width measured at runtime */
-.idle-bar{height:30px;display:flex;align-items:center;gap:8px;padding:0 11px;white-space:nowrap}
+/* Idle: blocks kiri/tengah/kanan, fit-content width measured at runtime */
+.idle-bar{height:26px;display:flex;align-items:center;gap:10px;padding:0 9px;white-space:nowrap}
 .expanded .idle-bar{display:none}
-.idle-main{display:flex;align-items:center;gap:7px;min-width:0}
-.idle-greeting{font-size:11px;font-weight:600;color:var(--ink)}
-.idle-date{font-size:10.5px;color:var(--faint)}
+.idle-zone{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.idle-zone:empty{display:none}
+.idle-time{font-size:11px;font-weight:600;color:var(--ink)}
+.idle-date{font-size:10.5px;font-weight:600;color:var(--muted)}
+.idle-music{display:inline-flex;align-items:center;gap:6px}
 .idle-cover{width:18px;height:18px;border-radius:5px;background:#1c1c20;flex:none;
   display:inline-flex;align-items:center;justify-content:center;color:var(--music)}
-.idle-slot2{display:flex;align-items:center;gap:6px}
 .pill-slot{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--ink);font-weight:600}
 .pill-slot .slot-sub{color:var(--faint);font-weight:500}
 #pill-prayer-wrap{color:var(--prayer)}
 .idle-glyph-slot,.top-glyph-slot{display:inline-flex;flex:none;cursor:pointer}
+.idle-glyph-slot .status-glyph{width:18px;height:18px}
 .agent-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.3}}
 
@@ -294,6 +296,7 @@ button:disabled{opacity:.45;cursor:default}
 .seg button.active{background:var(--ink);color:#000;font-weight:700}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;padding:4.5px 0;color:var(--ink)}
 .set-row.col{flex-direction:column;align-items:stretch}
+.time-preview{color:var(--ink)}
 .set-foot{margin-top:auto;border-top:1px solid var(--line);padding-top:7px}
 
 /* HUD + modal + workspace + toast */

@@ -11,21 +11,25 @@
   <div id="notch-container" class="notch-container collapsed style-notch">
     <div id="notch-base" class="notch-base">
 
-      <!-- ===== IDLE (30px, one focus + live-activity slots) ===== -->
+      <!-- ===== IDLE (26px, blocks kiri/tengah/kanan ala Poni) ===== -->
       <div id="idle-bar" class="idle-bar">
-        <div id="idle-main" class="idle-main">
-          <span id="idle-cover" class="idle-cover" hidden><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5A2.5 2.5 0 1 1 6.5 16c.54 0 1.04.17 1.45.47V5.2c0-.4.27-.76.66-.87l10-2.5A.9.9 0 0 1 20 2.7v12.8a2.5 2.5 0 1 1-1-2.02V6.1L10 8.35v10.15z"/></svg></span>
-          <span id="idle-greeting" class="idle-greeting">Good afternoon, Mr Wan</span>
+        <div class="idle-zone" id="idle-zone-left"></div>
+        <div class="idle-zone" id="idle-zone-center"></div>
+        <div class="idle-zone" id="idle-zone-right"></div>
+        <!-- Block pool: elemen yang sama dipindah antar zona oleh app.js -->
+        <div id="idle-pool" hidden>
+          <span id="idle-time" class="idle-time">--.--</span>
           <span id="idle-date" class="idle-date"></span>
-          <span id="idle-wave" class="wave" hidden></span>
-        </div>
-        <div id="idle-slot2" class="idle-slot2" hidden>
+          <span id="idle-music" class="idle-music" hidden>
+            <span id="idle-cover" class="idle-cover"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5A2.5 2.5 0 1 1 6.5 16c.54 0 1.04.17 1.45.47V5.2c0-.4.27-.76.66-.87l10-2.5A.9.9 0 0 1 20 2.7v12.8a2.5 2.5 0 1 1-1-2.02V6.1L10 8.35v10.15z"/></svg></span>
+            <span id="idle-wave" class="wave"></span>
+          </span>
           <span id="pill-prayer-wrap" class="pill-slot" hidden><span data-icon="moon" data-icon-size="11"></span><span id="pill-prayer-text"></span></span>
           <span id="pill-pomo-wrap" class="pill-slot" hidden><span data-icon="focus" data-icon-size="11"></span><span id="pill-pomo-time">25:00</span></span>
           <span id="pill-agent-wrap" class="pill-slot" hidden><span class="agent-dot"></span><span>Wanna mikir…</span></span>
+          <span class="idle-glyph-slot" data-glyph-slot></span>
         </div>
         <span id="pill-music" hidden><span id="pill-track-title"></span></span>
-        <span class="idle-glyph-slot" data-glyph-slot></span>
       </div>
 
       <!-- ===== TOP BAR (expanded, consistent on every page) ===== -->
@@ -367,13 +371,23 @@
                 <label class="set-row"><span>Standby (pill cuma jam + glyph)</span><input type="checkbox" id="setting-standby" class="switch" /></label>
               </div>
               <div class="set-pane" id="setpane-idle">
-                <div class="card-head"><span>IDLE BLOCKS</span></div>
-                <label class="set-row"><span>Sapaan + tanggal</span><input type="checkbox" class="switch idle-block-toggle" data-block="greeting" /></label>
-                <label class="set-row"><span>Musik (cover + wave)</span><input type="checkbox" class="switch idle-block-toggle" data-block="music" /></label>
-                <label class="set-row"><span>Countdown shalat</span><input type="checkbox" class="switch idle-block-toggle" data-block="prayer" /></label>
-                <label class="set-row"><span>Pomodoro</span><input type="checkbox" class="switch idle-block-toggle" data-block="pomodoro" /></label>
-                <label class="set-row"><span>Status Wanna</span><input type="checkbox" class="switch idle-block-toggle" data-block="agent" /></label>
-                <div class="card-sub">Idle cuma nampilin satu fokus: yang paling mendesak menang.</div>
+                <div class="card-head"><span>FORMAT JAM</span></div>
+                <label class="set-row"><span>Tampilan jam idle</span>
+                  <select id="setting-time-format" class="select">
+                    <option value="dot24">19.59</option>
+                    <option value="colon24">19:59</option>
+                    <option value="ampm">7:59 PM</option>
+                    <option value="seconds">19.59.42</option>
+                    <option value="time-date">19.59 · Mon 7</option>
+                    <option value="date-time">Mon 7 · 19.59</option>
+                  </select>
+                </label>
+                <div class="card-sub">Contoh: <b id="setting-time-preview" class="time-preview">--.--</b></div>
+                <div class="card-head" style="margin-top:9px"><span>IDLE BLOCKS — KIRI · TENGAH · KANAN</span></div>
+                <label class="set-row"><span>Kiri</span><select id="setting-idle-left" class="select idle-pos-select" data-pos="left"></select></label>
+                <label class="set-row"><span>Tengah</span><select id="setting-idle-center" class="select idle-pos-select" data-pos="center"></select></label>
+                <label class="set-row"><span>Kanan</span><select id="setting-idle-right" class="select idle-pos-select" data-pos="right"></select></label>
+                <div class="card-sub">Kejadian mendesak (Wanna mikir, pomodoro jalan, shalat ≤60 mnt) ngambil posisi tengah sementara, nggak numpuk.</div>
               </div>
               <div class="set-pane" id="setpane-umum">
                 <div class="card-head"><span>UMUM</span></div>
@@ -387,7 +401,7 @@
                 <label class="set-row col"><span>Gemini API Key (Wanna)</span><input id="setting-gemini-key" type="password" class="text-input" placeholder="AIzaSy…" /></label>
               </div>
               <div class="set-foot">
-                <div class="set-row"><span id="setting-app-version">Nomad v0.3.0</span><button id="btn-check-update" class="mini-btn accent">Cek update</button></div>
+                <div class="set-row"><span id="setting-app-version">Nomad v0.3.1</span><button id="btn-check-update" class="mini-btn accent">Cek update</button></div>
                 <div id="setting-update-status" class="card-sub"></div>
               </div>
             </div>
@@ -445,9 +459,10 @@
 
   <div id="glyph-holder" hidden><svg id="status-glyph" class="status-glyph" viewBox="8046.5 -8.5 24.5 24.5" width="20" height="20" role="img" aria-label="Status: Battery and Wi-Fi" style="shape-rendering: geometricPrecision;">
             <g id="status-battery-group">
-              <circle id="status-ring-track" cx="8058.68" cy="2.93" r="10.8" fill="none" stroke="#2a2b30" stroke-width="1.8" stroke-linecap="round" />
-              <circle id="status-ring-fill" cx="8058.68" cy="2.93" r="10.8" fill="none" stroke="#93ff92" stroke-width="1.8" stroke-linecap="round" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 8058.68 2.93)" />
-              <path id="status-bolt" d="m 8058.0544,13.188168 h -0.4844 c -0.1829,0 -0.3515,-0.1 -0.4402,-0.2588 -0.088,-0.1599 -0.083,-0.3554 0.014,-0.5106 l 1.2491,-1.9932 c 0.1188,-0.19 0.3491,-0.2787 0.5644,-0.2161 0.2154,0.062 0.3634,0.2588 0.3634,0.4828 v 0.9745 h 0.4852 c 0.1829,0 0.3507,0.099 0.4394,0.2588 0.089,0.1599 0.083,0.3555 -0.013,0.5106 l -1.2491,1.9933 c -0.1196,0.1899 -0.3491,0.2778 -0.5644,0.2161 -0.2153,-0.062 -0.3642,-0.2589 -0.3642,-0.4829 z" style="fill:#93ff92;" />
+              <!-- Arc never full: 88% span, gap at bottom where the bolt sits -->
+              <circle id="status-ring-track" cx="8058.68" cy="2.93" r="10.8" fill="none" stroke="#26272c" stroke-width="1.5" stroke-linecap="round" pathLength="100" stroke-dasharray="88 12" transform="rotate(111.6 8058.68 2.93)" />
+              <circle id="status-ring-fill" cx="8058.68" cy="2.93" r="10.8" fill="none" stroke="#93ff92" stroke-width="1.5" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(111.6 8058.68 2.93)" />
+              <path id="status-bolt" transform="translate(8058.55 12.1) scale(0.72) translate(-8058.55 -11.45)" d="m 8058.0544,13.188168 h -0.4844 c -0.1829,0 -0.3515,-0.1 -0.4402,-0.2588 -0.088,-0.1599 -0.083,-0.3554 0.014,-0.5106 l 1.2491,-1.9932 c 0.1188,-0.19 0.3491,-0.2787 0.5644,-0.2161 0.2154,0.062 0.3634,0.2588 0.3634,0.4828 v 0.9745 h 0.4852 c 0.1829,0 0.3507,0.099 0.4394,0.2588 0.089,0.1599 0.083,0.3555 -0.013,0.5106 l -1.2491,1.9933 c -0.1196,0.1899 -0.3491,0.2778 -0.5644,0.2161 -0.2153,-0.062 -0.3642,-0.2589 -0.3642,-0.4829 z" style="fill:#93ff92;" />
             </g>
             <g id="status-wifi-group" transform="translate(-26.199301,-16.421484)">
               <path id="status-wifi-dot" style="fill:#ffffff;" d="m 8083.9549,22.936953 a 0.93235511,0.93235075 0 0 1 0.9324,-0.93235 0.93235511,0.93235075 0 0 1 0.9323,0.93235 0.93235511,0.93235075 0 0 1 -0.9323,0.932351 0.93235511,0.93235075 0 0 1 -0.9324,-0.932351 z" />

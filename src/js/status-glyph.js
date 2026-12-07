@@ -36,7 +36,9 @@ export function updateStatusGlyph(prefix = "status", state = {}) {
   const pct = hasBattery ? Math.max(0, Math.min(100, battery)) : 100;
 
   if (ringFill) {
-    ringFill.setAttribute("stroke-dasharray", `${pct} 100`);
+    // Arc spans at most 88% of the ring (gap at bottom for the bolt),
+    // scaled by the real percentage - never a full circle, even at 100%.
+    ringFill.setAttribute("stroke-dasharray", `${(pct * 0.88).toFixed(1)} 100`);
 
     if (pct <= 10) {
       ringFill.setAttribute("stroke", "#ff3b30"); // Critical red

@@ -23,6 +23,37 @@ export const THEMES = [
   { id: "mono", name: "Mono", surface: "#141414", accent: "#f2f2f3" }
 ];
 
+export const IDLE_BLOCK_OPTIONS = [
+  { id: "none", name: "Kosong" },
+  { id: "time", name: "Jam" },
+  { id: "date", name: "Tanggal" },
+  { id: "prayer", name: "Countdown shalat" },
+  { id: "pomodoro", name: "Pomodoro" },
+  { id: "music", name: "Musik (cover + wave)" },
+  { id: "agent", name: "Status Wanna" },
+  { id: "glyph", name: "Glyph baterai/Wi-Fi" }
+];
+export const IDLE_POSITIONS = ["left", "center", "right"];
+
+/** Idle clock text per chosen format. Default: jam saja "19.59". */
+export function formatIdleTime(now, format) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const date = `${days[now.getDay()]} ${now.getDate()}`;
+  const h24 = `${pad(now.getHours())}.${pad(now.getMinutes())}`;
+  switch (format) {
+    case "colon24": return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    case "ampm": {
+      const h = now.getHours() % 12 || 12;
+      return `${h}:${pad(now.getMinutes())} ${now.getHours() < 12 ? "AM" : "PM"}`;
+    }
+    case "seconds": return `${h24}.${pad(now.getSeconds())}`;
+    case "time-date": return `${h24} \u00b7 ${date}`;
+    case "date-time": return `${date} \u00b7 ${h24}`;
+    default: return h24;
+  }
+}
+
 export class SettingsManager {
   constructor(options = {}) {
     this.showToast = options.showToast || console.log;
@@ -34,7 +65,9 @@ export class SettingsManager {
       city: localStorage.getItem("nomad_prayer_city") || "Depok",
       prayerSound: true,
       standby: false,
-      idleBlocks: { greeting: true, music: true, prayer: true, pomodoro: true, agent: true }
+      timeFormat: "dot24",
+      idleLayout: { left: "none", center: "time", right: "glyph" },
+      idleBlocks: { time: true, music: true, prayer: true, pomodoro: true, agent: true }
     };
     this.settings = this.loadSettings();
     this.dom = {
@@ -45,6 +78,9 @@ export class SettingsManager {
       toggleAutostart: document.getElementById("setting-autostart"),
       toggleStandby: document.getElementById("setting-standby"),
       idleBlocks: document.querySelectorAll(".idle-block-toggle"),
+      timeFormat: document.getElementById("setting-time-format"),
+      timePreview: document.getElementById("setting-time-preview"),
+      idlePos: document.querySelectorAll(".idle-pos-select"),
       geminiKey: document.getElementById("setting-gemini-key"),
       version: document.getElementById("setting-app-version"),
       btnUpdate: document.getElementById("btn-check-update"),
@@ -58,10 +94,17 @@ export class SettingsManager {
       const raw = localStorage.getItem(this.storageKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        return { ...this.defaultSettings, ...parsed, idleBlocks: { ...this.defaultSettings.idleBlocks, ...(parsed.idleBlocks || {}) } };
+        const { greeting: _legacyGreeting, ...savedBlocks } = parsed.idleBlocks || {};
+        const valid = new Set(IDLE_BLOCK_OPTIONS.map((o) => o.id));
+        const layout = { ...this.defaultSettings.idleLayout };
+        IDLE_POSITIONS.forEach((pos) => {
+          const v = parsed.idleLayout && parsed.idleLayout[pos];
+          if (valid.has(v)) layout[pos] = v;
+        });
+        return { ...this.defaultSettings, ...parsed, idleLayout: layout, idleBlocks: { ...this.defaultSettings.idleBlocks, ...savedBlocks } };
       }
     } catch (e) {}
-    return { ...this.defaultSettings, idleBlocks: { ...this.defaultSettings.idleBlocks } };
+    return { ...this.defaultSettings, idleLayout: { ...this.defaultSettings.idleLayout }, idleBlocks: { ...this.defaultSettings.idleBlocks } };
   }
 
   saveSettings() {
@@ -84,6 +127,7 @@ export class SettingsManager {
   }
 
   init() {
+    this.buildIdlePosSelects();
     this.buildThemeGrid();
     this.applyTheme();
     this.applyToDOM();
@@ -123,12 +167,23 @@ export class SettingsManager {
     });
   }
 
+  buildIdlePosSelects() {
+    this.dom.idlePos.forEach((sel) => {
+      sel.innerHTML = IDLE_BLOCK_OPTIONS.map((o) => `<option value="${o.id}">${o.name}</option>`).join("");
+    });
+  }
+
   applyToDOM() {
     if (this.dom.selectCity) this.dom.selectCity.value = this.settings.city;
     if (this.dom.togglePrayerSound) this.dom.togglePrayerSound.checked = this.settings.prayerSound;
     if (this.dom.toggleStandby) this.dom.toggleStandby.checked = this.settings.standby;
     this.dom.idleBlocks.forEach((cb) => {
       cb.checked = this.settings.idleBlocks[cb.dataset.block] !== false;
+    });
+    if (this.dom.timeFormat) this.dom.timeFormat.value = this.settings.timeFormat || "dot24";
+    if (this.dom.timePreview) this.dom.timePreview.textContent = formatIdleTime(new Date(), this.settings.timeFormat);
+    this.dom.idlePos.forEach((sel) => {
+      sel.value = this.settings.idleLayout[sel.dataset.pos] || "none";
     });
     if (this.dom.styleSeg) {
       this.dom.styleSeg.querySelectorAll("button").forEach((b) => {
@@ -190,6 +245,29 @@ export class SettingsManager {
     this.dom.idleBlocks.forEach((cb) => {
       cb.addEventListener("change", () => {
         this.settings.idleBlocks[cb.dataset.block] = cb.checked;
+        this.saveSettings();
+      });
+    });
+    if (this.dom.timeFormat) {
+      this.dom.timeFormat.addEventListener("change", (e) => {
+        this.settings.timeFormat = e.target.value;
+        this.applyToDOM();
+        this.saveSettings();
+      });
+    }
+    this.dom.idlePos.forEach((sel) => {
+      sel.addEventListener("change", () => {
+        // One block, one place: picking a block here clears it elsewhere.
+        const picked = sel.value;
+        if (picked !== "none") {
+          IDLE_POSITIONS.forEach((pos) => {
+            if (pos !== sel.dataset.pos && this.settings.idleLayout[pos] === picked) {
+              this.settings.idleLayout[pos] = "none";
+            }
+          });
+        }
+        this.settings.idleLayout[sel.dataset.pos] = picked;
+        this.applyToDOM();
         this.saveSettings();
       });
     });

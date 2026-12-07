@@ -1,7 +1,7 @@
 /**
  * NOMAD - Main controller.
  * Hover opens (AGENTS.md), fit-content size per page (460-540px wide),
- * idle 30px one-focus + Live Activities second slot, consistent top bar,
+ * idle 26px one-focus + Live Activities second slot, consistent top bar,
  * Settings only via gear. Window resize via setNotchExpanded(width, height,
  * expanded, offsetX) — backend adapts to { width, height, expanded }.
  */
@@ -19,7 +19,7 @@ import { SystemTracker } from "./system.js";
 import { Shelf } from "./shelf.js";
 import { WaterTracker } from "./water.js";
 import { PomodoroTimer } from "./pomodoro.js";
-import { SettingsManager } from "./settings.js";
+import { SettingsManager, formatIdleTime } from "./settings.js";
 
 /* Width per page; height is measured from real content at runtime
    (fitExpanded, like the Space) — no guessed page heights. */
@@ -27,7 +27,7 @@ export const PAGE_WIDTHS = {
   home: 540, dashboard: 540, tasks: 540, notes: 540, shelf: 540,
   islamic: 540, health: 540, system: 540, agent: 540, settings: 540
 };
-const IDLE_H = 30;
+const IDLE_H = 26;
 
 class NomadApp {
   constructor() {
@@ -46,11 +46,15 @@ class NomadApp {
     this.dom = {
       container: document.getElementById("notch-container"),
       clock: document.getElementById("notch-clock"),
-      greeting: document.getElementById("idle-greeting"),
+      idleTime: document.getElementById("idle-time"),
       idleDate: document.getElementById("idle-date"),
-      idleCover: document.getElementById("idle-cover"),
-      idleWave: document.getElementById("idle-wave"),
-      idleSlot2: document.getElementById("idle-slot2"),
+      idleMusic: document.getElementById("idle-music"),
+      idlePool: document.getElementById("idle-pool"),
+      idleZones: {
+        left: document.getElementById("idle-zone-left"),
+        center: document.getElementById("idle-zone-center"),
+        right: document.getElementById("idle-zone-right")
+      },
       pillPrayer: document.getElementById("pill-prayer-wrap"),
       pillPomo: document.getElementById("pill-pomo-wrap"),
       pillAgent: document.getElementById("pill-agent-wrap"),
@@ -131,6 +135,8 @@ class NomadApp {
       this.prayerTimes.setSoundEnabled(s.prayerSound);
     }
     if (this.dashboard) this.dashboard.setCity(s.city);
+    this._lastClockText = null;
+    this.updateClock();
     this.renderIdle();
     this.applySize(this.isExpanded);
   }
@@ -142,75 +148,111 @@ class NomadApp {
     if (slot && this.dom.glyph.parentElement !== slot) slot.appendChild(this.dom.glyph);
   }
 
-  greetingText() {
-    const h = new Date().getHours();
-    if (h < 5) return "Good night, Mr Wan";
-    if (h < 12) return "Good morning, Mr Wan";
-    if (h < 18) return "Good afternoon, Mr Wan";
-    return "Good evening, Mr Wan";
-  }
-
   idleWidth() {
     const bar = document.getElementById("idle-bar");
     if (!bar) return 260;
     const prev = this.dom.container.style.width;
     this.dom.container.style.width = "max-content";
-    const w = Math.ceil(bar.scrollWidth) + 2;
+    const w = Math.ceil(bar.scrollWidth);
     this.dom.container.style.width = prev;
-    return Math.max(96, Math.min(460, w));
+    return Math.max(64, Math.min(460, w));
   }
 
 
+  /** Idle blocks kiri/tengah/kanan (Poni). Kejadian mendesak mengambil
+      tengah sementara; blok lain tetap di posisinya, tidak numpuk. */
   renderIdle() {
     if (!this.dom.container || this.isExpanded) return;
-    const s = this.settings ? this.settings.settings : { standby: false, idleBlocks: {} };
-    const blocks = s.idleBlocks || {};
-    // One focus only. Priority: agent > pomodoro > prayer (<=60m) > music > greeting.
-    let focus = "greeting";
-    if (s.standby) focus = "standby";
-    else if (this.agentProcessing && blocks.agent !== false) focus = "agent";
-    else if (this.pomoRunning && blocks.pomodoro !== false) focus = "pomo";
-    else if (this.prayerState && blocks.prayer !== false && this.prayerState.remainingSec <= 3600) focus = "prayer";
-    else if (this.mediaState.playing && blocks.music !== false) focus = "music";
+    const s = this.settings ? this.settings.settings : {};
+    const layout = { left: "none", center: "time", right: "glyph", ...(s.idleLayout || {}) };
+    if (s.standby) { layout.left = "none"; layout.center = "time"; layout.right = "glyph"; }
 
-    const showGreeting = focus === "greeting" || focus === "standby";
-    if (this.dom.greeting) {
-      this.dom.greeting.textContent = focus === "standby" ? this.clockText() : this.greetingText();
-      this.dom.greeting.hidden = !showGreeting || (focus === "greeting" && blocks.greeting === false);
+    // Event priority: agent > pomodoro > prayer (<=60m). Music is a
+    // configured block, shown only while playing.
+    let event = null;
+    if (!s.standby && this.agentProcessing) event = "agent";
+    else if (!s.standby && this.pomoRunning) event = "pomodoro";
+    else if (!s.standby && this.prayerState && this.prayerState.remainingSec <= 3600) event = "prayer";
+
+    const placed = { ...layout };
+    if (event) {
+      ["left", "right"].forEach((pos) => { if (placed[pos] === event) placed[pos] = "none"; });
+      placed.center = event;
     }
+
+    const blockEls = {
+      time: this.dom.idleTime,
+      date: this.dom.idleDate,
+      music: this.dom.idleMusic,
+      prayer: this.dom.pillPrayer,
+      pomodoro: this.dom.pillPomo,
+      agent: this.dom.pillAgent,
+      glyph: document.querySelector(".idle-glyph-slot")
+    };
+    const visible = (id) => {
+      if (id === "music") return this.mediaState.playing;
+      if (id === "pomodoro") return this.pomoRunning;
+      if (id === "agent") return this.agentProcessing;
+      if (id === "prayer") return Boolean(this.prayerState);
+      return true;
+    };
+
+    if (this.dom.idleTime) this.dom.idleTime.textContent = this.timeText();
     if (this.dom.idleDate) {
       const now = new Date();
-      this.dom.idleDate.textContent = "· " + now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
-      this.dom.idleDate.hidden = focus !== "greeting" || blocks.greeting === false;
+      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      this.dom.idleDate.textContent = `${days[now.getDay()]} ${now.getDate()}`;
     }
-    if (this.dom.idleCover) this.dom.idleCover.hidden = focus !== "music";
-    if (this.dom.idleWave) this.dom.idleWave.hidden = focus !== "music";
-    if (this.dom.pillAgent) this.dom.pillAgent.hidden = focus !== "agent";
-    if (this.dom.pillPomo) this.dom.pillPomo.hidden = focus !== "pomo";
-    if (this.dom.pillPrayer) this.dom.pillPrayer.hidden = focus !== "prayer";
-    if (this.dom.idleSlot2) this.dom.idleSlot2.hidden = !(focus === "agent" || focus === "pomo" || focus === "prayer");
 
+    const used = new Set();
+    ["left", "center", "right"].forEach((pos) => {
+      const zone = this.dom.idleZones[pos];
+      const id = placed[pos];
+      const el = blockEls[id];
+      if (zone && el && id !== "none" && visible(id) && !used.has(id)) {
+        el.hidden = false;
+        if (el.parentElement !== zone) zone.appendChild(el);
+        used.add(id);
+      }
+    });
+    // Everything not placed returns to the hidden pool.
+    Object.entries(blockEls).forEach(([id, el]) => {
+      if (el && !used.has(id)) {
+        el.hidden = id !== "glyph";
+        if (this.dom.idlePool && el.parentElement !== this.dom.idlePool) this.dom.idlePool.appendChild(el);
+      }
+    });
+    this.moveGlyph(false);
     this.applySize(false);
+  }
+
+  timeText() {
+    const format = this.settings ? this.settings.settings.timeFormat : "dot24";
+    return formatIdleTime(new Date(), format);
   }
 
   clockText() {
     const now = new Date();
     const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    return `${String(now.getHours()).padStart(2, "0")}.${String(now.getMinutes()).padStart(2, "0")} ∙ ${days[now.getDay()]} ${String(now.getDate()).padStart(2, "0")}`;
+    const hm = `${String(now.getHours()).padStart(2, "0")}.${String(now.getMinutes()).padStart(2, "0")}`;
+    return `${hm} ∙ ${days[now.getDay()]} ${String(now.getDate()).padStart(2, "0")}`;
   }
 
   updateClock() {
-    const text = this.clockText();
+    const text = this.clockText() + "|" + this.timeText();
     if (text === this._lastClockText) return;
     this._lastClockText = text;
-    if (this.dom.clock) this.dom.clock.textContent = text;
+    if (this.dom.clock) this.dom.clock.textContent = this.clockText();
     if (!this.isExpanded) this.renderIdle();
   }
 
-  /** Clock shows HH.MM only: wake once per minute, aligned to the boundary. */
+  /** Wake once per minute; once per second only if seconds format chosen. */
   scheduleClock() {
     const now = new Date();
-    const ms = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50;
+    const withSeconds = this.settings && this.settings.settings.timeFormat === "seconds";
+    const ms = withSeconds
+      ? 1000 - now.getMilliseconds() + 20
+      : 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50;
     setTimeout(() => { this.updateClock(); this.scheduleClock(); }, ms);
   }
 
@@ -458,8 +500,30 @@ class NomadApp {
       const pt = document.getElementById("pill-prayer-text");
       if (pt) pt.textContent = "Maghrib 42m";
     }
+    if (q.get("blocks") && this.settings) {
+      q.get("blocks").split(",").forEach((pair) => {
+        const [pos, id] = pair.split(":");
+        if (this.settings.settings.idleLayout[pos] !== undefined) this.settings.settings.idleLayout[pos] = id;
+      });
+    }
+    if (q.get("timeformat") && this.settings) this.settings.settings.timeFormat = q.get("timeformat");
+    if (q.get("glyph")) {
+      const states = {
+        charging: { battery: 82, charging: true, wifiLevel: 3, isDisconnected: false },
+        full: { battery: 100, charging: true, wifiLevel: 3, isDisconnected: false },
+        low: { battery: 15, charging: false, wifiLevel: 2, isDisconnected: false },
+        critical: { battery: 6, charging: false, wifiLevel: 1, isDisconnected: false },
+        wifioff: { battery: 64, charging: false, wifiLevel: 0, isDisconnected: true }
+      };
+      const st = states[q.get("glyph")];
+      if (st) setTimeout(() => updateStatusGlyph("status", { hasBattery: true, isOffline: false, ...st }), 300);
+    }
     if (q.has("idle")) { this.renderIdle(); return; }
     const page = q.get("page") || "home";
+    if (q.get("pane")) {
+      document.querySelectorAll(".set-tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.setpane === q.get("pane")));
+      document.querySelectorAll(".set-pane").forEach((pane) => pane.classList.toggle("active", pane.id === `setpane-${q.get("pane")}`));
+    }
     this.isExpanded = true;
     this.dom.container.classList.remove("collapsed");
     this.dom.container.classList.add("expanded");

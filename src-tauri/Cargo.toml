@@ -1,6 +1,6 @@
 [package]
 name = "nomad"
-version = "0.3.0"
+version = "0.3.1"
 description = "NOMAD - Notch On-Demand Application Desktop"
 authors = ["NOMAD"]
 edition = "2021"
