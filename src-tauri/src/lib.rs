@@ -705,10 +705,11 @@ fn toggle_keep_awake(enable: bool) -> Result<bool, String> {
 #[cfg(target_os = "windows")]
 fn with_endpoint_volume<T, F>(f: F) -> Result<T, String>
 where
-    F: FnOnce(&windows::Win32::Media::Audio::IAudioEndpointVolume) -> Result<T, String>,
+    F: FnOnce(&windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume) -> Result<T, String>,
 {
+    use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
     use windows::Win32::Media::Audio::{
-        eConsole, eRender, IAudioEndpointVolume, IMMDeviceEnumerator, MMDeviceEnumerator,
+        eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator,
     };
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED,
