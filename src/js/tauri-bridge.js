@@ -57,9 +57,7 @@ export async function listenTauriEvent(eventName, handler) {
 export async function openPath(path) {
   if (isTauri() && path) {
     const r = await invokeCommand("open_path", { path });
-    if (r !== null && r !== undefined) return true;
-    const r2 = await invokeCommand("launch_app", { name: path });
-    return r2 !== null && r2 !== undefined;
+    return r === true;
   }
   return false;
 }
@@ -68,13 +66,32 @@ export async function openPath(path) {
 export async function getSystemVolume() {
   if (!isTauri()) return null;
   const v = await invokeCommand("get_volume");
-  return typeof v === "number" ? v : null;
+  if (typeof v === "number") return v;
+  if (v && v.available && typeof v.percent === "number") return v.percent;
+  return null;
 }
 
 export async function setSystemVolume(level) {
   if (!isTauri()) return null;
-  const v = await invokeCommand("set_volume", { level: Math.round(level) });
-  return typeof v === "number" ? v : null;
+  const v = await invokeCommand("set_volume", { percent: Math.round(level) });
+  if (typeof v === "number") return v;
+  if (v && v.available && typeof v.percent === "number") return v.percent;
+  return null;
+}
+
+/** Native file picker (backend dialog). Returns [{path,name,size}]
+ *  or null when unavailable/cancelled distinction is impossible. */
+export async function pickFilesNative() {
+  if (!isTauri()) return null;
+  const r = await invokeCommand("pick_files");
+  return Array.isArray(r) ? r : null;
+}
+
+/** Seek current SMTC session. Returns true only if backend accepted. */
+export async function mediaSeek(positionSec) {
+  if (!isTauri()) return false;
+  const r = await invokeCommand("media_seek", { positionSec: Math.max(0, positionSec) });
+  return r === true;
 }
 
 /** App version via Tauri API, fallback to the shipped version string. */
@@ -85,7 +102,7 @@ export async function getAppVersion() {
       return await getVersion();
     } catch (e) {}
   }
-  return "0.4.4";
+  return "0.4.6";
 }
 
 /**
@@ -216,19 +233,22 @@ export async function toggleKeepAwake(enable) {
 export async function getBatteryStatus() {
   if (isTauri()) {
     try {
-      return await invokeCommand("get_battery_status");
+      const r = await invokeCommand("get_battery_status");
+      if (r) return r;
     } catch (e) {}
   }
-  return { percentage: 100, is_charging: true, has_battery: false, ac_line: true };
+  // Unknown is unknown — never invent 100%/charging.
+  return { percentage: null, is_charging: false, has_battery: false, ac_line: false, available: false };
 }
 
 export async function getWifiStatus() {
   if (isTauri()) {
     try {
-      return await invokeCommand("get_wifi_status");
+      const r = await invokeCommand("get_wifi_status");
+      if (r) return r;
     } catch (e) {}
   }
-  return { connected: true, signal: 75, level: 3 };
+  return { connected: false, signal: null, level: 0, ssid: "", available: false };
 }
 
 export async function getMediaSession() {
@@ -237,7 +257,7 @@ export async function getMediaSession() {
       return await invokeCommand("get_media_session");
     } catch (e) {}
   }
-  return { is_active: false, title: "", artist: "", album: "", source_app: "", is_playing: false };
+  return { is_active: false, title: "", artist: "", album: "", source_app: "", is_playing: false, position_sec: 0, duration_sec: 0, can_seek: false };
 }
 
 export async function mediaPlayPause() {

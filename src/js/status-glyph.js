@@ -17,12 +17,15 @@ export function updateStatusGlyph(prefix = "status", state = {}) {
     wifiLevel = 3,
     isOffline = false,
     isDisconnected = false,
-    isAirplane = false
+    isAirplane = false,
+    batteryAvailable = true,
+    wifiAvailable = true
   } = state;
 
   const ringTrack = document.getElementById(`${prefix}-ring-track`);
   const ringFill = document.getElementById(`${prefix}-ring-fill`);
   const bolt = document.getElementById(`${prefix}-bolt`);
+  const check = document.getElementById(`${prefix}-check`);
   const wifiGroup = document.getElementById(`${prefix}-wifi-group`);
   const wifiDot = document.getElementById(`${prefix}-wifi-dot`);
   const wifi1 = document.getElementById(`${prefix}-wifi-1`);
@@ -32,30 +35,39 @@ export function updateStatusGlyph(prefix = "status", state = {}) {
   const wifiBadge = document.getElementById(`${prefix}-wifi-badge`);
   const airplane = document.getElementById(`${prefix}-airplane`);
 
-  // 1. Battery Power Ring (Dasharray 100)
-  const pct = hasBattery ? Math.max(0, Math.min(100, battery)) : 100;
+  // 1. Battery Power Ring (Dasharray 100). Unknown (IPC failed / no
+  // reading) renders an empty grey ring — never a fake full one.
+  const pct = !batteryAvailable || battery == null
+    ? 0
+    : hasBattery ? Math.max(0, Math.min(100, battery)) : 100;
 
   if (ringFill) {
     // Arc spans at most 88% of the ring (gap at bottom for the bolt),
     // scaled by the real percentage - never a full circle, even at 100%.
     ringFill.setAttribute("stroke-dasharray", `${(pct * 0.88).toFixed(1)} 100`);
 
-    if (pct <= 10) {
+    if (!batteryAvailable || battery == null) {
+      ringFill.setAttribute("stroke", "#3a3a40");
+    } else if (hasBattery && pct <= 10) {
       ringFill.setAttribute("stroke", "#ff3b30"); // Critical red
-    } else if (pct <= 20) {
+    } else if (hasBattery && pct <= 20) {
       ringFill.setAttribute("stroke", "#ff9500"); // Warning orange
     } else {
       ringFill.setAttribute("stroke", "#93ff92"); // Nomad signature green
     }
   }
 
-  // Bolt visibility: only when charging
+  // Charging vs full must read differently at 18px: a clear bolt while
+  // charging below 100%, a check once full, nothing on plain battery.
+  const full = batteryAvailable && hasBattery && pct >= 100;
   if (bolt) {
     const boltColor = pct <= 10 ? "#ff3b30" : (pct <= 20 ? "#ff9500" : "#93ff92");
     bolt.setAttribute("fill", boltColor);
-    bolt.setAttribute("stroke", boltColor);
-    const showBolt = charging;
-    bolt.style.display = showBolt ? "inline" : "none";
+    bolt.style.fill = boltColor;
+    bolt.style.display = batteryAvailable && charging && !full ? "inline" : "none";
+  }
+  if (check) {
+    check.style.display = full ? "inline" : "none";
   }
 
   // 2. Airplane Mode
@@ -74,32 +86,33 @@ export function updateStatusGlyph(prefix = "status", state = {}) {
 
   // 3. Wi-Fi Radiating Arcs & Offline/Disconnected States
   const activeColor = "#ffffff";
-  const inactiveColor = "#444444";
+  const inactiveColor = "#5a5a61";
 
+  const wifiKnown = wifiAvailable !== false;
   if (wifiDot) {
-    const col = wifiLevel > 0 && !isDisconnected ? activeColor : inactiveColor;
+    const col = wifiKnown && wifiLevel > 0 && !isDisconnected ? activeColor : inactiveColor;
     wifiDot.setAttribute("fill", col);
     wifiDot.style.fill = col;
   }
   if (wifi1) {
-    const col = wifiLevel >= 1 && !isDisconnected ? activeColor : inactiveColor;
+    const col = wifiKnown && wifiLevel >= 1 && !isDisconnected ? activeColor : inactiveColor;
     wifi1.setAttribute("fill", "none");
     wifi1.setAttribute("stroke", col);
   }
   if (wifi2) {
-    const col = wifiLevel >= 2 && !isDisconnected ? activeColor : inactiveColor;
+    const col = wifiKnown && wifiLevel >= 2 && !isDisconnected ? activeColor : inactiveColor;
     wifi2.setAttribute("fill", "none");
     wifi2.setAttribute("stroke", col);
   }
   if (wifi3) {
-    const col = wifiLevel >= 3 && !isDisconnected ? activeColor : inactiveColor;
+    const col = wifiKnown && wifiLevel >= 3 && !isDisconnected ? activeColor : inactiveColor;
     wifi3.setAttribute("fill", "none");
     wifi3.setAttribute("stroke", col);
   }
 
   // Wi-Fi Disconnected Slash
   if (wifiSlash) {
-    wifiSlash.style.display = isDisconnected ? "inline" : "none";
+    wifiSlash.style.display = wifiKnown && isDisconnected ? "inline" : "none";
   }
 
   // Offline Exclamation Badge

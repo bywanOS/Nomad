@@ -14,8 +14,8 @@ export const CITY_COORDS = {
   surabaya: { lat: -7.2575, lon: 112.7521, name: "Surabaya" },
   yogyakarta: { lat: -7.7956, lon: 110.3695, name: "Yogyakarta" },
   medan: { lat: 3.5952, lon: 98.6722, name: "Medan" },
-  makassar: { lat: -5.1477, lon: 119.4327, name: "Makassar" },
-  denpasar: { lat: -8.6705, lon: 115.2126, name: "Denpasar" },
+  makassar: { lat: -5.1477, lon: 119.4327, name: "Makassar", tz: "Asia/Makassar" },
+  denpasar: { lat: -8.6705, lon: 115.2126, name: "Denpasar", tz: "Asia/Makassar" },
   semarang: { lat: -6.9667, lon: 110.4167, name: "Semarang" },
   palembang: { lat: -2.9761, lon: 104.7754, name: "Palembang" },
   batam: { lat: 1.0456, lon: 104.0305, name: "Batam" }
@@ -55,6 +55,8 @@ export class PrayerTimes {
     this.nextPrayer = { name: "Maghrib", time: "--:--", remainingSec: 0 };
     this.alertedPrayers = new Set();
     this.timer = null;
+    this._retryTimer = null;
+    this._loadedDayKey = null;
 
     this.dom = {
       cityName: document.getElementById("prayer-city-name"),
@@ -63,7 +65,6 @@ export class PrayerTimes {
       hijriDate: document.getElementById("prayer-hijri-date"),
       gregorianDate: document.getElementById("prayer-gregorian-date"),
       progressFill: document.getElementById("prayer-timeline-fill"),
-      qibla: document.getElementById("prayer-qibla-label"),
       verse: document.getElementById("islamic-verse"),
       verseRef: document.getElementById("islamic-verse-ref"),
       cards: {
@@ -90,6 +91,7 @@ export class PrayerTimes {
   setCity(newCity) {
     if (!newCity || newCity === this.city) return;
     this.city = newCity;
+    this.timings = null;
     localStorage.setItem("nomad_prayer_city", newCity);
     this.renderStatic();
     this.loadCachedOrFetch();
@@ -100,7 +102,33 @@ export class PrayerTimes {
   setMethod(method) {
     if (!method || method === this.method) return;
     this.method = method;
+    this.timings = null;
     this.renderStatic();
+    this.loadCachedOrFetch();
+  }
+
+  methodLabel() {
+    return {
+      kemenag: "Kemenag RI",
+      "20": "Kemenag (Aladhan)",
+      "3": "Muslim World League",
+      "2": "ISNA",
+      "5": "Mesir",
+      "4": "Makkah"
+    }[String(this.method)] || "Kemenag RI";
+  }
+
+  /** Day rollover: fresh schedule, Hijri/verse, alert sets cleared. */
+  refreshDay() {
+    this.alertedPrayers.clear();
+    this.remindedPrayers.clear();
+    this._lastTickKey = null;
+    // Mark the new day before calculating so calculateNextPrayer
+    // does not recurse into refreshDay while the fetch is in flight.
+    this._loadedDayKey = this.todayKey();
+    this.timings = null;
+    this.renderStatic();
+    this.updateUI();
     this.loadCachedOrFetch();
   }
 
@@ -110,11 +138,14 @@ export class PrayerTimes {
 
   renderStatic() {
     const c = this.coords();
-    if (this.dom.cityName) this.dom.cityName.textContent = `${c.name} • Kemenag`;
-    if (this.dom.qibla) {
+    if (!this.timings && this.dom.nextPrayerLabel) {
+      this.dom.nextPrayerLabel.textContent = `Memuat jadwal ${this.methodLabel()}…`;
+    }
+    if (this.dom.cityName) this.dom.cityName.textContent = `${c.name} • ${this.methodLabel()}`;
+    {
+      // Qibla degree lives once, in the compass row.
       const deg = qiblaBearing(c.lat, c.lon);
       const dir = deg >= 270 && deg < 315 ? "Barat Laut" : deg >= 315 || deg < 45 ? "Utara" : deg < 135 ? "Timur" : deg < 225 ? "Selatan" : "Barat";
-      this.dom.qibla.textContent = `Kiblat ${deg}°`; // direction shown in qibla row below; head label ellipsized at Capsule width
       const needle = document.getElementById("qibla-needle");
       if (needle) needle.style.transform = `rotate(${deg}deg)`;
       const degEl = document.getElementById("qibla-deg");
@@ -129,7 +160,7 @@ export class PrayerTimes {
       if (this.dom.hijriDate) this.dom.hijriDate.textContent = "";
     }
     if (this.dom.gregorianDate) {
-      this.dom.gregorianDate.textContent = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      this.dom.gregorianDate.textContent = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" });
     }
     const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
     const verse = VERSES[dayOfYear % VERSES.length];
@@ -143,23 +174,33 @@ export class PrayerTimes {
   }
 
   async loadCachedOrFetch() {
-    const cacheKey = `nomad_prayer_${this.method}_${this.city.toLowerCase()}_${this.todayKey()}`;
+    const dayKey = this.todayKey();
+    const cacheKey = `nomad_prayer_${this.method}_${this.city.toLowerCase()}_${dayKey}`;
     try {
       const cached = localStorage.getItem(cacheKey);
       if (cached) {
         this.timings = JSON.parse(cached);
+        this._loadedDayKey = dayKey;
         this.updateUI();
         return;
       }
     } catch (e) {}
-    await this.fetchPrayerTimes(cacheKey);
+    const ok = await this.fetchPrayerTimes(cacheKey);
+    if (ok) this._loadedDayKey = dayKey;
+    else this.scheduleRetry();
+  }
+
+  scheduleRetry() {
+    clearTimeout(this._retryTimer);
+    this._retryTimer = setTimeout(() => this.loadCachedOrFetch(), 120000);
   }
 
   async fetchPrayerTimes(cacheKey) {
     if (this.method !== "kemenag") {
       try {
         const c = this.coords();
-        const url = `https://api.aladhan.com/v1/timings?latitude=${c.lat}&longitude=${c.lon}&method=${encodeURIComponent(this.method)}`;
+        const tz = c.tz || "Asia/Jakarta";
+        const url = `https://api.aladhan.com/v1/timings?latitude=${c.lat}&longitude=${c.lon}&method=${encodeURIComponent(this.method)}&timezonestring=${encodeURIComponent(tz)}`;
         const res = await fetch(url);
         const json = await res.json();
         const j = json && json.data && json.data.timings;
@@ -168,12 +209,13 @@ export class PrayerTimes {
         this.timings = { Fajr: clean(j.Fajr), Sunrise: clean(j.Sunrise), Dhuhr: clean(j.Dhuhr), Asr: clean(j.Asr), Maghrib: clean(j.Maghrib), Isha: clean(j.Isha) };
         localStorage.setItem(cacheKey, JSON.stringify(this.timings));
         this.updateUI();
+        return true;
       } catch (e) {
         console.warn("[PrayerTimes] Aladhan fetch failed:", e);
-        if (this.dom.nextPrayerLabel) this.dom.nextPrayerLabel.textContent = "Jadwal belum termuat (offline?)";
+        if (this.dom.nextPrayerLabel) this.dom.nextPrayerLabel.textContent = "Jadwal belum termuat — dicoba lagi…";
         this.updateUI();
+        return false;
       }
-      return;
     }
     try {
       // Resolve Kemenag city id via MyQuran search, cached per city.
@@ -199,10 +241,12 @@ export class PrayerTimes {
       };
       localStorage.setItem(cacheKey, JSON.stringify(this.timings));
       this.updateUI();
+      return true;
     } catch (e) {
       console.warn("[PrayerTimes] MyQuran/Kemenag fetch failed:", e);
-      if (this.dom.nextPrayerLabel) this.dom.nextPrayerLabel.textContent = "Jadwal Kemenag belum termuat (offline?)";
+      if (this.dom.nextPrayerLabel) this.dom.nextPrayerLabel.textContent = "Jadwal belum termuat — dicoba lagi…";
       this.updateUI();
+      return false;
     }
   }
 
@@ -221,6 +265,10 @@ export class PrayerTimes {
   }
 
   calculateNextPrayer() {
+    if (this._loadedDayKey && this._loadedDayKey !== this.todayKey()) {
+      this.refreshDay();
+      return;
+    }
     if (!this.timings) return;
     const now = new Date();
     const curSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
@@ -231,12 +279,12 @@ export class PrayerTimes {
       if (!timeStr) continue;
       const [h, m] = timeStr.split(":").map(Number);
       const targetSec = h * 3600 + m * 60;
-      if (this.remindMin > 0 && targetSec - curSec > 0 && targetSec - curSec <= this.remindMin * 60 && !this.remindedPrayers.has(p)) {
+      if (p !== "Sunrise" && this.remindMin > 0 && targetSec - curSec > 0 && targetSec - curSec <= this.remindMin * 60 && !this.remindedPrayers.has(p)) {
         this.remindedPrayers.add(p);
         this.showToast(`${this.labels[p]} ${Math.ceil((targetSec - curSec) / 60)} menit lagi, Mr Wan.`);
         if (this.soundEnabled) this.playAdhanChime();
       }
-      if (Math.abs(curSec - targetSec) < 2 && !this.alertedPrayers.has(p)) {
+      if (p !== "Sunrise" && Math.abs(curSec - targetSec) < 2 && !this.alertedPrayers.has(p)) {
         this.alertedPrayers.add(p);
         this.notifyPrayer(p, timeStr);
       }

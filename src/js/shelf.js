@@ -4,7 +4,7 @@
  * only, no path in browser). ZIP / Share are marked "belum" — not faked.
  */
 
-import { isTauri, listenTauriEvent, openPath } from "./tauri-bridge.js";
+import { isTauri, listenTauriEvent, openPath, pickFilesNative } from "./tauri-bridge.js";
 import { iconSvg } from "./icons.js";
 
 export class Shelf {
@@ -25,12 +25,18 @@ export class Shelf {
   load() {
     try {
       const parsed = JSON.parse(localStorage.getItem(this.storageKey) || "[]");
-      return Array.isArray(parsed) ? parsed : [];
+      // Pathless items (old browser fallback) can never be opened;
+      // drop them instead of keeping dead rows forever.
+      return Array.isArray(parsed) ? parsed.filter((i) => i && i.path) : [];
     } catch (e) { return []; }
   }
 
   save() {
-    try { localStorage.setItem(this.storageKey, JSON.stringify(this.items)); } catch (e) {}
+    // Only real-path items persist; pathless fallback items are
+    // session-only and labelled as such.
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(this.items.filter((i) => i.path)));
+    } catch (e) {}
   }
 
   init() {
@@ -72,18 +78,31 @@ export class Shelf {
     }
   }
 
-  pickFiles() {
+  async pickFiles() {
+    if (isTauri()) {
+      const picked = await pickFilesNative();
+      if (picked === null) {
+        this.showToast("Dialog pilih file belum bisa dibuka, Mr Wan. Drop file dari Explorer aja.");
+        return;
+      }
+      picked.forEach((f) => this.addItem({ name: f.name, path: f.path, size: f.size || 0 }));
+      if (picked.length) this.showToast(`${picked.length} file masuk Shelf, Mr Wan.`);
+      return;
+    }
+    // Browser fallback: names only, no path. Session-only, not saved,
+    // and the row says so instead of offering a dead Folder button.
     const input = document.createElement("input");
     input.type = "file";
     input.multiple = true;
     input.onchange = () => {
-      [...input.files].forEach((f) => this.addItem({ name: f.name, path: f.path || "", size: f.size || 0 }));
+      [...input.files].forEach((f) => this.addItem({ name: f.name, path: "", size: f.size || 0 }));
     };
     input.click();
   }
 
   addItem(item) {
     if (item.path && this.items.some((i) => i.path === item.path)) return;
+    if (!item.path && this.items.some((i) => i.name === item.name)) return;
     this.items.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), addedAt: Date.now(), ...item });
     this.save();
     this.render();
@@ -104,7 +123,8 @@ export class Shelf {
 
   render() {
     if (this.dom.count) this.dom.count.textContent = `${this.items.length} file`;
-    if (this.dom.empty) this.dom.empty.style.display = this.items.length ? "none" : "";
+    if (this.dom.empty) this.dom.empty.style.display = this.items.length ? "none" : "flex";
+    if (this.dom.btnClear) this.dom.btnClear.disabled = this.items.length === 0;
     if (!this.dom.list) return;
     this.dom.list.innerHTML = "";
     this.items.forEach((item) => {
@@ -115,9 +135,9 @@ export class Shelf {
         <span class="shelf-ext">${ext.replace(/</g, "")}</span>
         <span class="shelf-meta">
           <span class="shelf-name"></span>
-          <span class="shelf-sub">${this.fmtSize(item.size)}${item.path ? "" : " • path tidak tersedia di browser"}</span>
+          <span class="shelf-sub">${this.fmtSize(item.size)}${item.path ? "" : " • sesi ini saja, tidak disimpan"}</span>
         </span>
-        <button class="mini-btn" data-act="open" ${item.path ? "" : "disabled"} title="Buka folder">${iconSvg("folder-open", 13)}Folder</button>
+        ${item.path ? `<button class="mini-btn" data-act="open" title="Buka folder">${iconSvg("folder-open", 13)}Folder</button>` : ""}
         <button class="mini-btn danger" data-act="del" title="Hapus dari Shelf">${iconSvg("x", 11)}</button>`;
       row.querySelector(".shelf-name").textContent = item.name;
       row.querySelector('[data-act="del"]').addEventListener("click", () => this.removeItem(item.id));
@@ -126,7 +146,7 @@ export class Shelf {
         openBtn.addEventListener("click", async () => {
           const folder = item.path.replace(/[\\/][^\\/]*$/, "");
           const ok = await openPath(folder || item.path);
-          if (!ok) this.showToast("Backend belum bisa buka folder, Mr Wan.");
+          if (!ok) this.showToast("Foldernya belum bisa dibuka, Mr Wan.");
         });
       }
       this.dom.list.appendChild(row);

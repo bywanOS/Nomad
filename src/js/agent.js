@@ -16,7 +16,8 @@ export class WannaAgent {
     this.taskManager = options.taskManager || null;
     this.showToast = options.showToast || console.log;
     this.storageKey = "nomad_gemini_api_key";
-    this.apiKey = localStorage.getItem(this.storageKey) || "";
+    this._queue = Promise.resolve();
+    this._busy = false;
     this.onProcessing = options.onProcessing || (() => {});
     this.persona = "wanna"; this.callName = "Mr Wan"; this.greetingLang = "id";
     this.memoryKey = "nomad_wanna_memory";
@@ -49,6 +50,33 @@ export class WannaAgent {
     if (greetingLang) this.greetingLang = greetingLang;
   }
   personaName() { return this.persona === "allfaa" ? "ALLFAA" : "Wanna"; }
+
+  /** Single source of truth for the Gemini key: localStorage, re-read
+   *  on every use so Settings/modal changes apply without restart. */
+  get apiKey() {
+    try { return localStorage.getItem(this.storageKey) || ""; } catch (e) { return ""; }
+  }
+
+  setApiKey(val) {
+    const key = String(val || "").trim();
+    try {
+      if (key) localStorage.setItem(this.storageKey, key);
+      else localStorage.removeItem(this.storageKey);
+    } catch (e) {}
+    if (window.nomadApp && window.nomadApp.settings) window.nomadApp.settings.applyToDOM();
+    return key;
+  }
+
+  /** Really clear memory: RAM, chat feed, and storage. */
+  clearMemory() {
+    this.memory = [];
+    try { localStorage.removeItem(this.memoryKey); } catch (e) {}
+    if (this.dom.chatFeed) {
+      this.dom.chatFeed.innerHTML = "";
+      this.appendMessage("agent", `Halo ${this.callName}, gw ${this.personaName()}. Ingatan lama udah gw hapus bersih. Tumpahin aja tugasnya, langsung gw catat ke to-do.`, false);
+    }
+    this.setCatState("neutral");
+  }
 
   loadMemory() {
     try {
@@ -89,7 +117,7 @@ export class WannaAgent {
     }
 
     const openApiKeyModal = () => {
-      this.dom.apiKeyInput.value = this.apiKey;
+      this.dom.apiKeyInput.value = this.apiKey; // fresh from storage
       this.dom.apiKeyModal.classList.remove("hidden");
       if (window.nomadApp) window.nomadApp.setModalOpen(true);
       setTimeout(() => this.dom.apiKeyInput.focus(), 60);
@@ -119,12 +147,10 @@ export class WannaAgent {
 
     if (this.dom.btnSaveApiKey) {
       this.dom.btnSaveApiKey.addEventListener("click", () => {
-        const val = this.dom.apiKeyInput.value.trim();
-        this.apiKey = val;
-        localStorage.setItem(this.storageKey, val);
+        const val = this.setApiKey(this.dom.apiKeyInput.value);
         if (this._closeApiKeyModal) this._closeApiKeyModal();
         else this.dom.apiKeyModal.classList.add("hidden");
-        this.showToast(val ? "Gemini API Key tersimpan, Mr Wan." : "API Key dihapus, gw pakai parser lokal.");
+        this.showToast(val ? "Gemini API Key tersimpan, langsung kepakai, Mr Wan." : "API Key dihapus, gw pakai parser lokal.");
       });
     }
 
@@ -140,11 +166,20 @@ export class WannaAgent {
     }
   }
 
-  async handleUserPrompt(customText = null) {
+  handleUserPrompt(customText = null) {
     const text = customText || (this.dom.input ? this.dom.input.value.trim() : "");
-    if (!text) return;
+    if (!text) return Promise.resolve();
+    if (this.dom.input && !customText) this.dom.input.value = "";
+    // Serialize: a second send queues behind the first instead of
+    // racing it (replies/tasks stay in order, cat state stays sane).
+    const run = this._queue.then(() => this._handleUserPromptNow(text));
+    this._queue = run.catch(() => {});
+    return run;
+  }
 
-    if (this.dom.input) this.dom.input.value = "";
+  async _handleUserPromptNow(text) {
+    this._busy = true;
+    if (this.dom.btnSend) this.dom.btnSend.disabled = true;
 
     // 1. Render User Message
     this.appendMessage("user", text);
@@ -184,6 +219,8 @@ export class WannaAgent {
       this.setCatState("neutral");
       this.appendMessage("agent", "Aduh Mr Wan, ada kendala pas gw proses. Coba ulangi lagi ya.");
     } finally {
+      this._busy = false;
+      if (this.dom.btnSend) this.dom.btnSend.disabled = false;
       this.onProcessing(false);
     }
   }
@@ -227,21 +264,22 @@ export class WannaAgent {
   }
 
   async processPrompt(prompt) {
-    // If user provided a Gemini API Key, try calling Gemini 2.5 Flash
-    if (this.apiKey) {
+    const key = this.apiKey; // fresh read: modal/Settings edits apply now
+    if (key) {
       try {
-        return await this.callGeminiApi(prompt);
+        return await this.callGeminiApi(prompt, key);
       } catch (e) {
         console.warn("[Wanna] Gemini API failed, falling back to local NLP parser:", e);
+        const local = this.parseLocalIndonesian(prompt);
+        const why = e && e.name === "AbortError" ? "Gemini kelamaan jawab" : "Gemini lagi gagal";
+        return { ...local, reply: `(${why}, gw jatuh ke parser lokal dulu ya, ${this.callName}.)\n${local.reply}` };
       }
     }
-
-    // High quality local Indonesian rule-based NLP parser
     return this.parseLocalIndonesian(prompt);
   }
 
-  async callGeminiApi(prompt) {
-    const history = this.memory.slice(-8).map((m) => `${m.role === "user" ? "Mr Wan" : "Wanna"}: ${m.text}`).join("\n");
+  async callGeminiApi(prompt, key) {
+    const history = this.memory.slice(0, -1).slice(-8).map((m) => `${m.role === "user" ? "Mr Wan" : "Wanna"}: ${m.text}`).join("\n");
     const systemPrompt = `You are ${this.personaName()}, ${this.callName}'s personal agent inside Nomad. Speak ${this.greetingLang === 'en' ? 'casual English' : 'casual Indonesian'}, refer to yourself as "gw", call the user "Mr Wan". Short, direct, no filler. Recent conversation:\n${history}
 Analyze the user's message. If they mention tasks to add or things they need to get done, extract them into structured task items.
 Format your output strictly as a JSON object:
@@ -256,7 +294,7 @@ Format your output strictly as a JSON object:
 }
 If no tasks are mentioned (just casual chatter or question), "tasks" should be empty array [].`;
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${this.apiKey}`;
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
     const payload = {
       contents: [
         {
@@ -269,20 +307,36 @@ If no tasks are mentioned (just casual chatter or question), "tasks" should be e
       }
     };
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        // Key in header, never in the URL/query string.
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
 
     if (!res.ok) {
       throw new Error(`Gemini HTTP error ${res.status}`);
     }
 
     const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const rawText = data && data.candidates && data.candidates[0] && data.candidates[0].content
+      && data.candidates[0].content.parts && data.candidates[0].content.parts[0]
+      && data.candidates[0].content.parts[0].text;
     if (rawText) {
-      return JSON.parse(rawText);
+      const parsed = JSON.parse(rawText);
+      if (!parsed || typeof parsed.reply !== "string") throw new Error("Gemini reply malformed");
+      parsed.tasks = Array.isArray(parsed.tasks)
+        ? parsed.tasks.filter((t) => t && typeof t.title === "string" && t.title.trim())
+        : [];
+      return parsed;
     }
     throw new Error("Empty Gemini response");
   }

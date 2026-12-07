@@ -9,6 +9,7 @@ import { invokeCommand, isTauri } from "./tauri-bridge.js";
 export class SystemTracker {
   constructor(options = {}) {
     this.pollIntervalMs = 4000;
+    this.quotaRingsEnabled = true;
     this.isExpanded = false;
     this.historyLength = 24;
     this.cpuHistory = [];
@@ -16,6 +17,8 @@ export class SystemTracker {
     this.timer = null;
     this.dom = {
       cpuPercent: document.getElementById("sys-cpu-percent"),
+      cpuBar: document.getElementById("sys-cpu-bar"),
+      ramBar: document.getElementById("sys-ram-bar"),
       coresCount: document.getElementById("sys-cores-count"),
       cpuSparkline: document.getElementById("sys-cpu-sparkline"),
       ramPercent: document.getElementById("sys-ram-percent"),
@@ -37,7 +40,7 @@ export class SystemTracker {
 
   init() {
     if (this.dom.sourceInfo) {
-      this.dom.sourceInfo.textContent = isTauri() ? "" : "preview";
+      this.dom.sourceInfo.textContent = "";
     }
     if (!isTauri()) this.renderUnavailable();
     // No polling at startup: metrics only run while the System page is
@@ -49,8 +52,15 @@ export class SystemTracker {
       if (this.dom[k]) this.dom[k].textContent = "--%";
     });
     if (this.dom.coresCount) this.dom.coresCount.textContent = "— cores";
-    if (this.dom.ramUsageText) this.dom.ramUsageText.textContent = "— / — GB";
-    if (this.dom.diskSub) this.dom.diskSub.textContent = "— GB free";
+    if (this.dom.ramUsageText) this.dom.ramUsageText.textContent = "— / — GB terpakai";
+    if (this.dom.diskSub) this.dom.diskSub.textContent = "— GB bebas";
+    // No data = empty rings/bars, never a full ring pretending 100%.
+    if (this.quotaRingsEnabled) {
+      this.setRing(this.dom.diskRing, 0);
+      this.setRing(this.dom.batteryRing, 0);
+    }
+    if (this.dom.cpuBar) this.dom.cpuBar.style.width = "0%";
+    if (this.dom.ramBar) this.dom.ramBar.style.width = "0%";
     if (this.dom.batteryInfo) this.dom.batteryInfo.textContent = "—";
     if (this.dom.osInfo) this.dom.osInfo.textContent = "—";
     if (this.dom.hostInfo) this.dom.hostInfo.textContent = "—";
@@ -91,33 +101,41 @@ export class SystemTracker {
   applyMetrics(stats) {
     const cpuVal = Math.max(0, Math.round(stats.cpu_usage || 0));
     if (this.dom.cpuPercent) this.dom.cpuPercent.textContent = `${cpuVal}%`;
+    if (this.dom.cpuBar) this.dom.cpuBar.style.width = `${Math.min(100, cpuVal)}%`;
     if (this.dom.coresCount) this.dom.coresCount.textContent = `${stats.cpu_count || "—"} cores`;
 
     const totalGb = stats.total_memory ? (stats.total_memory / 1073741824).toFixed(1) : "0.0";
     const usedGb = stats.used_memory ? (stats.used_memory / 1073741824).toFixed(1) : "0.0";
     const ramPct = stats.total_memory > 0 ? Math.round((stats.used_memory / stats.total_memory) * 100) : 0;
     if (this.dom.ramPercent) this.dom.ramPercent.textContent = `${ramPct}%`;
-    if (this.dom.ramUsageText) this.dom.ramUsageText.textContent = `${usedGb} / ${totalGb} GB`;
+    if (this.dom.ramBar) this.dom.ramBar.style.width = `${ramPct}%`;
+    if (this.dom.ramUsageText) this.dom.ramUsageText.textContent = `${usedGb} / ${totalGb} GB terpakai`;
 
     if (stats.disk_total > 0) {
       const totalDiskGb = Math.round(stats.disk_total / 1073741824);
       const freeGb = Math.round(stats.disk_free / 1073741824);
       const diskPct = Math.min(100, Math.max(0, Math.round(((stats.disk_total - stats.disk_free) / stats.disk_total) * 100)));
       if (this.dom.diskPercent) this.dom.diskPercent.textContent = `${diskPct}%`;
-      if (this.dom.diskSub) this.dom.diskSub.textContent = `${freeGb} GB free / ${totalDiskGb} GB (C:)`;
+      if (this.dom.diskSub) {
+        this.dom.diskSub.textContent = `${freeGb} GB bebas`;
+        this.dom.diskSub.title = `${freeGb} GB bebas dari ${totalDiskGb} GB (C:)`;
+      }
       if (this.dom.diskBar) this.dom.diskBar.style.width = `${diskPct}%`;
-      this.setRing(this.dom.diskRing, diskPct);
+      if (this.quotaRingsEnabled) this.setRing(this.dom.diskRing, diskPct);
     }
 
     const bat = stats.battery || {};
-    const batPct = bat.percentage ?? 100;
+    const hasBat = bat.available !== false && bat.has_battery !== false && bat.percentage != null;
+    const batPct = hasBat ? bat.percentage : 0;
     const charging = Boolean(bat.is_charging);
     if (this.dom.batteryInfo) {
-      this.dom.batteryInfo.textContent = bat.has_battery === false && !charging
-        ? "AC (tanpa baterai)"
-        : `${batPct}% ${charging ? "(mengisi)" : "(baterai)"}`;
+      this.dom.batteryInfo.textContent = bat.available === false
+        ? "Tidak terbaca"
+        : !hasBat
+          ? (charging ? "AC (mengisi)" : "AC (tanpa baterai)")
+          : `${batPct}% ${charging ? "(mengisi)" : "(baterai)"}`;
     }
-    this.setRing(this.dom.batteryRing, batPct);
+    if (this.quotaRingsEnabled) this.setRing(this.dom.batteryRing, batPct);
     if (this.dom.batteryRing) {
       this.dom.batteryRing.style.stroke = batPct <= 10 ? "#ff3b30" : batPct <= 20 ? "#ff9500" : "#93ff92";
     }
@@ -140,8 +158,8 @@ export class SystemTracker {
   }
 
   renderSparklines() {
-    this.drawSparkline(this.dom.cpuSparkline, this.cpuHistory, "rgba(56,189,248,0.95)", "rgba(56,189,248,0.15)");
-    this.drawSparkline(this.dom.ramSparkline, this.ramHistory, "rgba(147,255,146,0.95)", "rgba(147,255,146,0.13)");
+    this.drawSparkline(this.dom.cpuSparkline, this.cpuHistory, "rgba(147,255,146,0.95)", "rgba(147,255,146,0.13)");
+    this.drawSparkline(this.dom.ramSparkline, this.ramHistory, "rgba(69,163,255,0.95)", "rgba(69,163,255,0.13)");
   }
 
   drawSparkline(canvas, data, strokeColor, fillColor) {

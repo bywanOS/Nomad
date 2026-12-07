@@ -6,6 +6,11 @@
  */
 
 import { getAutostartStatus, setAutostart, getAppVersion, checkForUpdate, installUpdate } from "./tauri-bridge.js";
+import { iconSvg } from "./icons.js";
+
+/* Mini status glyph for the idle preview: same ring + Wi-Fi arcs as the
+   real pill glyph, not a white dot. */
+const GLYPH_PREVIEW_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="#26272c" stroke-width="1.6" stroke-linecap="round" pathLength="100" stroke-dasharray="88 12" transform="rotate(111.6 12 12)"/><circle cx="12" cy="12" r="10" fill="none" stroke="#93ff92" stroke-width="1.6" stroke-linecap="round" pathLength="100" stroke-dasharray="72 100" transform="rotate(111.6 12 12)"/><g fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"><path d="M6.2 9.6a8.2 8.2 0 0 1 11.6 0"/><path d="M8.1 12a5.5 5.5 0 0 1 7.8 0"/><path d="M10 14.4a2.9 2.9 0 0 1 4 0"/></g><circle cx="12" cy="16.6" r="1.15" fill="#fff"/></svg>`;
 
 /* Nusa theme set (MIT, adapted). Themes tint cards/accents only —
    the Notch pill itself always stays solid black. */
@@ -97,6 +102,7 @@ export class SettingsManager {
     this.dom = {
       themeGrid: document.getElementById("setting-theme-grid"),
       styleSeg: document.getElementById("setting-style-seg"),
+      positionSeg: document.getElementById("setting-position-seg"),
       selectCity: document.getElementById("setting-prayer-city"),
       togglePrayerSound: document.getElementById("setting-prayer-sound"),
       toggleAutostart: document.getElementById("setting-autostart"),
@@ -105,7 +111,7 @@ export class SettingsManager {
       timeFormat: document.getElementById("setting-time-format"),
       timePreview: document.getElementById("setting-time-preview"),
       idlePos: document.querySelectorAll(".idle-pos-select"),
-      geminiKey: document.getElementById("setting-gemini-key"),
+      geminiStatus: document.getElementById("setting-gemini-status"),
       version: document.getElementById("setting-app-version"),
       btnUpdate: document.getElementById("btn-check-update"),
       updateStatus: document.getElementById("setting-update-status")
@@ -142,7 +148,10 @@ export class SettingsManager {
     const root = document.documentElement;
     root.style.setProperty("--card", theme.surface);
     root.style.setProperty("--surface", theme.surface);
-    root.style.setProperty("--accent", theme.accent);
+    // Accent is a single value: picking a theme sets it (see
+    // buildThemeGrid), the color picker overrides it afterwards.
+    // applyTheme must not stomp a custom accent back to the theme's.
+    root.style.setProperty("--accent", this.settings.accent || theme.accent);
     if (this.dom.themeGrid) {
       this.dom.themeGrid.querySelectorAll(".theme-swatch").forEach((el) => {
         el.classList.toggle("active", el.dataset.theme === theme.id);
@@ -186,7 +195,9 @@ export class SettingsManager {
       btn.innerHTML = `<span class="swatch-dot" style="background:${t.accent}"></span><span>${t.name}</span>`;
       btn.addEventListener("click", () => {
         this.settings.theme = t.id;
+        this.settings.accent = t.accent;
         this.applyTheme();
+        this.applyToDOM();
         this.saveSettings();
       });
       this.dom.themeGrid.appendChild(btn);
@@ -208,6 +219,12 @@ export class SettingsManager {
     grid.querySelectorAll(".module-toggle").forEach((cb) => {
       cb.checked = this.settings.modules[cb.dataset.module] !== false;
       cb.addEventListener("change", () => {
+        const enabled = Object.values(this.settings.modules).filter(Boolean).length;
+        if (!cb.checked && enabled <= 1) {
+          cb.checked = true;
+          this.showToast("Minimal satu halaman tetap nyala, Mr Wan.");
+          return;
+        }
         this.settings.modules[cb.dataset.module] = cb.checked;
         this.saveSettings();
       });
@@ -218,7 +235,6 @@ export class SettingsManager {
      through saveSettings -> app.applySettings, so nothing is decorative. */
   bindGenericControls() {
     const map = {
-      "setting-position": ["position", "value"],
       "setting-accent": ["accent", "value"],
       "setting-radius": ["radius", "number"],
       "setting-idle-size": ["idleSize", "number"],
@@ -259,12 +275,17 @@ export class SettingsManager {
       if (!el) return;
       el.addEventListener("change", () => {
         this.settings[key] = type === "checked" ? el.checked : type === "number" ? Number(el.value) : el.value;
+        if (key === "accent") document.documentElement.style.setProperty("--accent", el.value);
+        if (key === "waterInterval" && window.nomadApp && window.nomadApp.water) {
+          window.nomadApp.water.requestNotificationPermission();
+        }
         this.applyToDOM();
         this.saveSettings();
       });
       if (el.type === "range" || el.type === "color") {
         el.addEventListener("input", () => {
           this.settings[key] = type === "number" ? Number(el.value) : el.value;
+          if (key === "accent") document.documentElement.style.setProperty("--accent", el.value);
           this.applyToDOM();
           this.saveSettings();
         });
@@ -273,18 +294,20 @@ export class SettingsManager {
     const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
     click("btn-modules-all", () => { Object.keys(this.settings.modules).forEach((k) => this.settings.modules[k] = true); this.applyToDOM(); this.saveSettings(); });
     click("btn-modules-min", () => { Object.keys(this.settings.modules).forEach((k) => this.settings.modules[k] = ["home","tasks","islamic","agent"].includes(k)); this.applyToDOM(); this.saveSettings(); });
-    click("btn-clear-memory", () => { localStorage.removeItem("nomad_wanna_memory"); this.showToast("Ingatan chat dihapus, " + (this.settings.callName || "Mr Wan") + "."); });
-    click("btn-set-play", () => document.getElementById("btn-media-play")?.click());
-    click("btn-set-prev", () => document.getElementById("btn-media-prev")?.click());
-    click("btn-set-next", () => document.getElementById("btn-media-next")?.click());
+    click("btn-clear-memory", () => {
+      if (window.nomadApp && window.nomadApp.wanna) window.nomadApp.wanna.clearMemory();
+      else localStorage.removeItem("nomad_wanna_memory");
+      this.showToast("Ingatan chat dihapus bersih, " + (this.settings.callName || "Mr Wan") + ".");
+    });
     const bright = document.getElementById("setting-brightness");
     if (bright) {
       import("./tauri-bridge.js").then(async ({ invokeCommand, isTauri }) => {
         const label = document.getElementById("setting-brightness-val");
-        if (!isTauri()) { if (label) label.textContent = "n/a"; bright.disabled = true; return; }
+        if (!isTauri()) { if (label) label.textContent = "n/a"; bright.disabled = true; bright.value = bright.min; paintRange(bright); return; }
         const cur = await invokeCommand("get_brightness");
         const val = typeof cur === "number" ? cur : cur && cur.percent;
-        if (val == null) { if (label) label.textContent = "n/a"; bright.disabled = true; return; }
+        if (val == null) { if (label) label.textContent = "n/a"; bright.disabled = true; bright.value = bright.min; paintRange(bright); return; }
+        bright.disabled = false;
         bright.value = val; paintRange(bright); if (label) label.textContent = val + "%";
         bright.addEventListener("input", async () => {
           paintRange(bright);
@@ -304,7 +327,8 @@ export class SettingsManager {
       import("./tauri-bridge.js").then(async ({ getSystemVolume, setSystemVolume }) => {
         const v = await getSystemVolume();
         const label = document.getElementById("setting-volume-val");
-        if (v === null) { if (label) label.textContent = "n/a"; vol.disabled = true; return; }
+        if (v === null) { if (label) label.textContent = "n/a"; vol.disabled = true; vol.value = 0; paintRange(vol); return; }
+        vol.disabled = false;
         vol.value = v; paintRange(vol); if (label) label.textContent = v + "%";
         vol.addEventListener("input", async () => {
           paintRange(vol);
@@ -328,17 +352,36 @@ export class SettingsManager {
     this.dom.idlePos.forEach((sel) => {
       sel.value = this.settings.idleLayout[sel.dataset.pos] || "none";
     });
-    const previewLabel = { none: "", time: formatIdleTime(new Date(), this.settings.timeFormat), date: "Mon 7", prayer: "Maghrib 42m", pomodoro: "25:00", music: "♪ ▂▅▃", agent: "Wanna", glyph: "◉" };
+    const now = new Date();
+    const previewLabel = {
+      none: "",
+      time: formatIdleTime(now, this.settings.timeFormat),
+      date: `${iconSvg("calendar", 11)}<span>${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][now.getDay()]} ${now.getDate()}</span>`,
+      prayer: `${iconSvg("moon", 11)}<span>Maghrib 42m</span>`,
+      pomodoro: `${iconSvg("focus", 11)}<span>25:00</span>`,
+      music: `${iconSvg("music-notes", 11)}<span>▂▅▃</span>`,
+      agent: `<span class="agent-dot"></span><span>Wanna</span>`,
+      glyph: GLYPH_PREVIEW_SVG
+    };
     IDLE_POSITIONS.forEach((pos) => {
       const el = document.getElementById(`idle-preview-${pos}`);
-      if (el) { el.textContent = previewLabel[this.settings.idleLayout[pos]] || ""; el.hidden = !el.textContent; }
+      if (el) { el.innerHTML = previewLabel[this.settings.idleLayout[pos]] || ""; el.hidden = !el.innerHTML; }
     });
     if (this.dom.styleSeg) {
       this.dom.styleSeg.querySelectorAll("button").forEach((b) => {
         b.classList.toggle("active", b.dataset.style === this.settings.style);
       });
     }
-    if (this.dom.geminiKey) this.dom.geminiKey.value = localStorage.getItem("nomad_gemini_api_key") || "";
+    if (this.dom.positionSeg) {
+      this.dom.positionSeg.querySelectorAll("button").forEach((b) => {
+        const on = b.dataset.position === (this.settings.position || "center");
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+    if (this.dom.geminiStatus) {
+      this.dom.geminiStatus.textContent = localStorage.getItem("nomad_gemini_api_key") ? "· key tersimpan" : "· belum ada key";
+    }
     if (this._genericMap) {
       Object.entries(this._genericMap).forEach(([id, [key, type]]) => {
         const el = document.getElementById(id);
@@ -352,6 +395,7 @@ export class SettingsManager {
     setText("setting-idle-size-val", `${this.settings.idleSize}px`);
     setText("setting-hover-val", `${this.settings.hoverDelay}ms`);
     setText("setting-glass-val", `${this.settings.glassTransparency ?? 6}%`);
+    setText("setting-accent-val", this.settings.accent || "#93ff92");
     document.querySelectorAll(".range").forEach(paintRange);
     document.querySelectorAll(".module-toggle").forEach((cb) => {
       cb.checked = this.settings.modules[cb.dataset.module] !== false;
@@ -378,6 +422,16 @@ export class SettingsManager {
           this.settings.style = b.dataset.style;
           this.applyToDOM();
           this.saveSettings();
+        });
+      });
+    }
+    if (this.dom.positionSeg) {
+      this.dom.positionSeg.querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => {
+          this.settings.position = b.dataset.position;
+          this.applyToDOM();
+          this.saveSettings();
+          if (window.nomadApp) window.nomadApp.applyPositionPreset(b.dataset.position);
         });
       });
     }
@@ -436,10 +490,11 @@ export class SettingsManager {
         this.saveSettings();
       });
     });
-    if (this.dom.geminiKey) {
-      this.dom.geminiKey.addEventListener("change", (e) => {
-        localStorage.setItem("nomad_gemini_api_key", e.target.value.trim());
-        this.showToast("Gemini key tersimpan, Mr Wan.");
+    const btnApiKey = document.getElementById("btn-setting-apikey");
+    if (btnApiKey) {
+      btnApiKey.addEventListener("click", () => {
+        const open = document.getElementById("btn-agent-settings");
+        if (open) open.click();
       });
     }
     if (this.dom.btnUpdate) {

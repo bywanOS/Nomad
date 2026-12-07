@@ -114,7 +114,7 @@ button:disabled{opacity:.45;cursor:default}
 .card-head{display:flex;align-items:center;gap:6px;font-size:9px;font-weight:700;letter-spacing:.09em;color:var(--faint);margin-bottom:7px;min-width:0}
 .card-head>*{min-width:0}
 .card-head>span:not(.task-filter-group){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#prayer-city-name,#prayer-qibla-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prayer-city-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-head svg{width:12px;height:12px}
 .card-head-right{margin-left:auto;color:var(--muted);letter-spacing:0;white-space:nowrap}
 .card-sub{font-size:10.5px;color:var(--muted);line-height:1.45;overflow-wrap:break-word}
@@ -332,6 +332,7 @@ button:disabled{opacity:.45;cursor:default}
 .seg{display:flex;gap:2px;background:rgba(255,255,255,.05);border-radius:99px;padding:2px}
 .seg button{flex:1;padding:4px 0;border-radius:99px;font-size:10px;color:var(--muted)}
 .seg button.active{background:var(--ink);color:#000;font-weight:700}
+.seg-icons{width:108px;flex:none}.seg-icons button{display:flex;align-items:center;justify-content:center;padding:5px 0}.seg-icons .btn-icon{display:inline-flex}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;padding:4.5px 0;color:var(--ink);min-width:0}
 .set-row>span:first-child{min-width:0}
 .set-row.col{flex-direction:column;align-items:stretch}
@@ -453,14 +454,17 @@ body.no-quota-rings #scene-system .ring-row{display:none}
 
 /* API key modal: wide enough for the full sentence + a roomy input,
    never wider than the window. Key stays masked (password input). */
-.modal-backdrop{padding:20px;background:rgba(0,0,0,.62)}
+.modal-backdrop{padding:20px;background:rgba(0,0,0,.62);overflow:hidden}
+.style-notch .modal-backdrop{border-radius:0 0 24px 24px}
+.style-capsule .modal-backdrop{border-radius:22px}
+.style-island .modal-backdrop{border-radius:32px}
 .modal-box{width:min(448px,calc(100vw - 40px));max-height:calc(100vh - 36px);overflow-y:auto;
-  padding:18px 20px;gap:10px;border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,.55)}
+  padding:18px 20px;gap:10px;border-radius:24px;box-shadow:0 16px 40px rgba(0,0,0,.55)}
 .modal-title{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink)}
 .modal-box p{font-size:11px;line-height:1.55}
-.modal-input{padding:9px 11px;font-size:11.5px;border-radius:9px}
+.modal-input{padding:10px 13px;font-size:11.5px;border-radius:14px}
 .modal-actions{gap:7px;margin-top:2px}
-.modal-btn{padding:7px 14px;min-width:88px;justify-content:center;font-size:11px}
+.modal-btn{padding:8px 16px;min-width:92px;justify-content:center;font-size:11px;border-radius:99px}
 
 /* Scroll lists: fixed row heights + list height = exact whole rows,
    so no half row ever peeks at the bottom edge (Windows metrics too).
@@ -488,3 +492,181 @@ body.no-quota-rings #scene-system .ring-row{display:none}
 .notch-container.capped .notch-scene-content{overflow-y:auto;scrollbar-gutter:stable}
 #scene-health .toggle-btn{padding:5px 7px;gap:4px}
 #scene-health .toggle-row{flex-wrap:nowrap}
+
+/* Task composer: new-task input sits above the list, always visible */
+.task-composer{display:flex;align-items:center;gap:5px;margin:0 0 7px;padding:5px;
+  background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:11px}
+.task-composer:focus-within{border-color:#45454e;background:rgba(255,255,255,.06)}
+.task-composer-plus{flex:none;display:inline-flex;align-items:center;justify-content:center;
+  width:22px;height:22px;border-radius:7px;background:rgba(255,255,255,.08);color:var(--ink)}
+.task-composer-input{flex:1;min-width:0;width:auto;background:transparent;border:0;padding:4px 2px;font-size:11.5px}
+.task-composer-input:focus{border:0}
+.task-composer .time-input{width:74px;padding:4px 5px}
+.task-composer .priority-cycle-btn{padding:4px 7px;flex:none}
+.task-add-btn{flex:none;padding:5px 10px;border-radius:8px}
+.task-composer{flex-direction:column;align-items:stretch;gap:5px}
+.task-composer-row{display:flex;align-items:center;gap:5px;min-width:0}
+.task-composer-meta .task-add-btn{margin-left:auto}
+
+/* ===== v0.4.5 review batch: overflow, empty states, duplicates, icons ===== */
+:root{color-scheme:dark}
+button,input,select,textarea{font:inherit}
+.mini-btn:disabled,.toggle-btn:disabled{opacity:.38;cursor:default}
+.mini-btn.danger:disabled{color:var(--faint)}
+
+/* Top bar: Settings gear + close share the tab pill radius */
+.top-right .icon-btn{border-radius:999px}
+#btn-gear.active{border-radius:999px}
+
+/* Home: title may use two lines instead of early ellipsis; progress = accent */
+.track-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  line-height:1.28;overflow:hidden}
+.album-badge{font-size:9px;padding:2px 6px;color:var(--ink);border-color:#34343c;background:#141417}
+.scrub-fill{background:var(--accent)}
+.home-cal-head{display:flex;align-items:center;gap:6px;font-size:9px;font-weight:700;
+  letter-spacing:.09em;color:var(--faint);text-transform:uppercase;margin-bottom:6px}
+.home-cal-head .btn-icon{color:var(--muted)}
+.home-today-label{font-size:9px;font-weight:700;letter-spacing:.09em;color:var(--faint);margin:9px 0 5px}
+.home-today-lines{display:flex;flex-direction:column;gap:4px;min-height:34px}
+.week-day b{width:22px;height:22px;line-height:22px}
+
+/* Dashboard: 2x2 toggles fill the card, status line under them */
+.toggles-card{display:flex;flex-direction:column}
+.toggles-card .toggle-row{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.toggles-card .toggle-btn{justify-content:flex-start;white-space:nowrap;padding:6px 8px}
+.dash-toggle-status{margin-top:auto;padding-top:7px}
+.dash-grid{align-items:stretch}
+.dash-grid .card{display:flex;flex-direction:column}
+#dash-day-extra{margin-top:auto;padding-top:5px;color:var(--faint)}
+
+/* Tasks / Notes empty states sit in the middle of their area */
+.tasks-list{min-height:96px}
+.tasks-empty-state{margin:auto;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tasks-side .tasks-actions{margin-top:auto}
+.notes-list{flex:1;min-height:92px}
+.notes-empty{margin:auto;text-align:center;font-size:10.5px;color:var(--faint);line-height:1.55;padding:10px 6px}
+.clip-strip .card-sub{text-align:center;padding:3px 0}
+.note-textarea{font-family:inherit}
+.note-textarea::placeholder{color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.time-input{color-scheme:dark;background:#1b1b20;border-color:#34343c;color:var(--ink)}
+.time-input::-webkit-calendar-picker-indicator{filter:invert(.85);opacity:.9;cursor:pointer}
+
+/* Shelf: tray drop icon + centered empty state */
+.shelf-drop-icon{display:inline-flex;color:var(--muted);line-height:0}
+.shelf-dropzone:hover .shelf-drop-icon,.shelf-dropzone.drag-over .shelf-drop-icon{color:var(--ink)}
+.shelf-empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;text-align:center;padding:14px 18px;min-height:104px}
+.shelf-empty-icon{display:inline-flex;color:var(--faint);line-height:0}
+.shelf-empty-title{font-size:11.5px;font-weight:700;color:var(--ink)}
+.shelf-empty-state .card-sub{max-width:300px}
+
+/* Islamic: one-line placeholder/dates, readable compass */
+.prayer-next{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px}
+.prayer-countdown{white-space:nowrap}
+.prayer-dates{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qibla-row{gap:12px;margin-top:10px}
+.compass{width:52px;height:52px}
+
+/* Health: buttons never wrap, undo labelled */
+.water-actions{display:grid;grid-template-columns:1fr 1fr 1.18fr;gap:5px}
+.water-actions .toggle-btn{justify-content:center;white-space:nowrap;padding:6px 4px}
+.pomo-card .toggle-row{flex-wrap:nowrap}
+.pomo-card .toggle-btn{white-space:nowrap}
+.pomo-side{flex:1}
+.pomo-modes{flex-wrap:nowrap}
+.pomo-mode-btn{white-space:nowrap}
+
+/* System: every card filled the same way (big, bar, sparkline/sub) */
+.system-grid{align-items:stretch}
+.sys-card{display:flex;flex-direction:column;gap:2px;height:100%}
+.sys-bar{margin:4px 0 5px}
+.sys-fill-cpu{background:var(--accent)}
+.sys-fill-ram{background:var(--wave)}
+.sys-card canvas{height:24px;margin-top:1px}
+.sys-card .card-sub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.4}
+.sys-os-line,.sys-uptime-line{overflow-wrap:anywhere}
+.sys-uptime-line{margin-top:auto;padding-top:4px}
+.sys-source{font-size:9px;color:var(--faint)}
+#sys-ram-usage-text,#sys-cpu-sub{margin-top:auto;padding-top:4px}
+#sys-disk-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Agent: key button always inside its card */
+.agent-layout{grid-template-columns:118px minmax(0,1fr)}
+.agent-side{padding:10px 8px;min-width:0}
+.agent-status-line{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:10px}
+.agent-key-btn{width:100%;max-width:100%;justify-content:center;padding:6px 4px;font-size:10px;white-space:nowrap}
+
+/* Settings: disabled n/a sliders read inactive, not green */
+.range:disabled{opacity:.5}
+.range:disabled::-webkit-slider-runnable-track{background:#2b2b31}
+.range:disabled::-webkit-slider-thumb{background:#8a8a91;box-shadow:none}
+.range:disabled::-moz-range-progress{background:#2b2b31}
+.range:disabled::-moz-range-thumb{background:#8a8a91}
+.accent-control{display:inline-flex;align-items:center;gap:7px;flex:none}
+.accent-val{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:var(--muted);
+  min-width:52px;text-align:right}
+.color-input{width:46px;height:24px;border:1px solid #3a3a42;border-radius:8px;background:var(--card2);padding:2px}
+.swatch-dot{box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+.seg-icons{width:138px}
+.seg-icons button{padding:6px 0}
+.set-pane.active{flex:1}
+.set-credit{margin-top:auto;border-top:1px solid var(--line);padding-top:8px;
+  font-size:9.5px;line-height:1.55;color:var(--faint)}
+.idle-preview-pill>span{display:inline-flex;align-items:center;gap:4px}
+.idle-preview-pill svg{display:block}
+
+/* Review fix round 2: grid buttons shrink inside cards, system notes */
+.health-layout{grid-template-columns:1.04fr 1.26fr}
+.water-actions .toggle-btn{min-width:0;font-size:10px;padding:6px 2px;gap:4px}
+.toggles-card .toggle-btn{min-width:0;font-size:10px;padding:6px 7px}
+.track-title{font-size:12px}
+.sys-note{color:var(--faint);font-size:9.5px}
+#sys-cpu-sub{margin-top:2px}
+#sys-cpu-note,#sys-ram-note{margin-top:auto;padding-top:4px}
+#sys-ram-usage-text{margin-top:1px;padding-top:0}
+.sys-disk-sub{margin-top:auto;padding-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#btn-new-note .btn-icon svg,.task-add-btn .btn-icon svg,.task-composer-plus svg{width:15px;height:15px}
+#btn-new-note .btn-icon svg path,.task-add-btn .btn-icon svg path,.task-composer-plus svg path{
+  stroke:currentColor;stroke-width:14;stroke-linejoin:round}
+
+.idle-glyph-slot .status-glyph{width:20px;height:20px}
+
+.notes-layout{grid-template-columns:166px minmax(0,1fr)}
+#btn-new-note{padding:4px 8px;margin-left:auto}
+.track-title{font-size:11.5px}
+.home-top{gap:8px}
+.album-art{width:42px;height:42px}
+
+/* ===== Batch 2 audit fixes ===== */
+/* Radius slider takes effect at every value (offset from the 15px
+   default keeps the approved look at default, moves when changed). */
+.style-notch .notch-base{border-radius:0 0 calc(var(--pill-radius,15px) - 2px) calc(var(--pill-radius,15px) - 2px)}
+.style-notch.expanded .notch-base{border-radius:0 0 calc(var(--pill-radius,15px) + 9px) calc(var(--pill-radius,15px) + 9px)}
+.style-capsule.expanded .notch-base{border-radius:calc(var(--pill-radius,15px) + 7px)}
+.style-island.expanded .notch-base{border-radius:calc(var(--pill-radius,15px) + 17px)}
+/* Clipboard off: header goes with the strip. Quota off: rings only,
+   the percent/info text beside them stays. */
+body.no-clipboard-strip #clipboard-head{display:none}
+body.no-quota-rings #scene-system .ring-row{display:flex}
+body.no-quota-rings #scene-system .ring-row svg{display:none}
+/* Toast: inside the container, below the collapsed pill in reserved
+   overlay room; under the API-key modal (z 50) when expanded. */
+.nomad-toast{position:absolute;left:50%;bottom:12px;z-index:44;max-width:calc(100vw - 24px);
+  white-space:normal;text-align:center;line-height:1.4}
+.notch-container.collapsed .nomad-toast{bottom:auto;top:var(--overlay-top,34px)}
+/* Collapsed overlay: window grew below the pill; base goes transparent
+   and the idle bar itself carries the pill surface. */
+.notch-container.collapsed.overlay-open .notch-base{background:transparent;border:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.notch-container.collapsed.overlay-open .idle-bar{background:#000;border-radius:0 0 13px 13px}
+.style-capsule.collapsed.overlay-open .idle-bar{border:1px solid rgba(255,255,255,.1);border-radius:999px}
+.style-island.collapsed.overlay-open .idle-bar{border:1px solid rgba(255,255,255,.11);border-radius:999px;
+  background:rgb(10 10 13/var(--glass-alpha-idle,.89))}
+.notch-container.collapsed .glyph-pop{top:var(--overlay-top,34px);right:50%;transform:translateX(50%);min-width:220px}
+.notch-container.collapsed .volume-hud{bottom:auto;top:var(--overlay-top,34px)}
+.scrub-bar{cursor:default}
+
+.nomad-toast{width:max-content;max-width:min(360px,calc(100vw - 24px))}
+.notch-container.collapsed.overlay-open .idle-bar{width:max-content;margin:0 auto}
+.glyph-pop .row-label{display:flex}
+.notch-container.collapsed .glyph-pop{width:264px;min-width:0}
+.volume-hud{white-space:nowrap}

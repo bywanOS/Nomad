@@ -279,6 +279,9 @@ export class TaskManager {
   }
 
   renderTasks() {
+    if (this.dom.btnClearCompleted) {
+      this.dom.btnClearCompleted.disabled = !this.tasks.some((t) => t.completed);
+    }
     if (!this.dom.listContainer) return;
     this.dom.listContainer.innerHTML = "";
 

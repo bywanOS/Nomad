@@ -8,17 +8,24 @@ use tauri::{
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub struct BatteryStatus {
-    pub percentage: u8,
+    /// None when there is no battery or the reading failed.
+    pub percentage: Option<u8>,
     pub is_charging: bool,
     pub has_battery: bool,
     pub ac_line: bool,
+    /// False when the OS reading itself failed (unknown, not fake).
+    pub available: bool,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub struct WifiStatus {
     pub connected: bool,
-    pub signal: u32,
+    /// None when connected but signal strength was not reported.
+    pub signal: Option<u32>,
     pub level: u8,
+    pub ssid: String,
+    /// False when the reading failed/timed out (unknown, not fake).
+    pub available: bool,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
@@ -29,6 +36,33 @@ pub struct MediaSessionInfo {
     pub album: String,
     pub source_app: String,
     pub is_playing: bool,
+    /// SMTC timeline position/duration in seconds (0 = not reported).
+    pub position_sec: f64,
+    pub duration_sec: f64,
+    pub can_seek: bool,
+}
+
+impl MediaSessionInfo {
+    fn inactive() -> Self {
+        MediaSessionInfo {
+            is_active: false,
+            title: String::new(),
+            artist: String::new(),
+            album: String::new(),
+            source_app: String::new(),
+            is_playing: false,
+            position_sec: 0.0,
+            duration_sec: 0.0,
+            can_seek: false,
+        }
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+pub struct ShelfFile {
+    pub path: String,
+    pub name: String,
+    pub size: u64,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
@@ -89,11 +123,11 @@ fn fetch_battery_status() -> BatteryStatus {
         let mut status = Win32SystemPowerStatus::default();
         if GetSystemPowerStatus(&mut status) != 0 {
             let has_battery = status.battery_flag != 128 && status.battery_life_percent <= 100;
-            let is_charging = (status.battery_flag & 8) != 0 || status.ac_line_status == 1;
-            let percentage = if status.battery_life_percent <= 100 {
-                status.battery_life_percent
+            let is_charging = has_battery && (status.battery_flag & 8) != 0;
+            let percentage = if has_battery {
+                Some(status.battery_life_percent)
             } else {
-                100
+                None
             };
             let ac_line = status.ac_line_status == 1;
 
@@ -102,25 +136,28 @@ fn fetch_battery_status() -> BatteryStatus {
                 is_charging,
                 has_battery,
                 ac_line,
+                available: true,
             };
         }
     }
 
     BatteryStatus {
-        percentage: 100,
-        is_charging: true,
+        percentage: None,
+        is_charging: false,
         has_battery: false,
-        ac_line: true,
+        ac_line: false,
+        available: false,
     }
 }
 
 #[cfg(not(target_os = "windows"))]
 fn fetch_battery_status() -> BatteryStatus {
     BatteryStatus {
-        percentage: 100,
-        is_charging: true,
+        percentage: None,
+        is_charging: false,
         has_battery: false,
-        ac_line: true,
+        ac_line: false,
+        available: false,
     }
 }
 
@@ -147,7 +184,7 @@ fn log_debug(msg: &str) {
 #[tauri::command]
 fn get_battery_status() -> BatteryStatus {
     let status = fetch_battery_status();
-    log_debug(&format!("get_battery_status called: pct={}, charging={}, has_bat={}", status.percentage, status.is_charging, status.has_battery));
+    log_debug(&format!("get_battery_status called: pct={:?}, charging={}, has_bat={}", status.percentage, status.is_charging, status.has_battery));
     status
 }
 
@@ -165,12 +202,22 @@ fn fetch_wifi_status() -> WifiStatus {
         let text = String::from_utf8_lossy(&out.stdout);
         let mut signal_val: Option<u32> = None;
         let mut is_connected = false;
+        let mut ssid_val = String::new();
 
         for line in text.lines() {
             let lower = line.to_lowercase();
             if lower.contains("state") || lower.contains("status") || lower.contains("keadaan") {
                 if lower.contains("connected") || lower.contains("terhubung") {
                     is_connected = true;
+                }
+            }
+            let trimmed = line.trim();
+            if ssid_val.is_empty()
+                && trimmed.to_lowercase().starts_with("ssid")
+                && !trimmed.to_lowercase().starts_with("bssid")
+            {
+                if let Some(colon_idx) = trimmed.find(':') {
+                    ssid_val = trimmed[colon_idx + 1..].trim().to_string();
                 }
             }
             if let Some(pct_idx) = line.find('%') {
@@ -200,33 +247,42 @@ fn fetch_wifi_status() -> WifiStatus {
             };
             return WifiStatus {
                 connected: true,
-                signal: sig,
+                signal: Some(sig),
                 level,
+                ssid: ssid_val,
+                available: true,
             };
         }
 
         if is_connected {
+            // Connected but netsh reported no signal: say so.
             return WifiStatus {
                 connected: true,
-                signal: 75,
-                level: 3,
+                signal: None,
+                level: 0,
+                ssid: ssid_val,
+                available: true,
             };
         }
     }
 
     WifiStatus {
         connected: false,
-        signal: 0,
+        signal: None,
         level: 0,
+        ssid: String::new(),
+        available: true,
     }
 }
 
 #[cfg(not(target_os = "windows"))]
 fn fetch_wifi_status() -> WifiStatus {
     WifiStatus {
-        connected: true,
-        signal: 100,
-        level: 3,
+        connected: false,
+        signal: None,
+        level: 0,
+        ssid: String::new(),
+        available: false,
     }
 }
 
@@ -240,10 +296,13 @@ async fn get_wifi_status() -> WifiStatus {
     if let Ok(status) = rx.recv_timeout(std::time::Duration::from_millis(600)) {
         return status;
     }
+    // Timed out: unknown, never a fake "connected 70%".
     WifiStatus {
-        connected: true,
-        signal: 70,
-        level: 3,
+        connected: false,
+        signal: None,
+        level: 0,
+        ssid: String::new(),
+        available: false,
     }
 }
 
@@ -294,14 +353,7 @@ fn fetch_media_session_raw() -> MediaSessionInfo {
         let session = match target_session {
             Some(s) => s,
             None => {
-                return Ok(MediaSessionInfo {
-                    is_active: false,
-                    title: String::new(),
-                    artist: String::new(),
-                    album: String::new(),
-                    source_app: String::new(),
-                    is_playing: false,
-                });
+                return Ok(MediaSessionInfo::inactive());
             }
         };
 
@@ -319,6 +371,40 @@ fn fetch_media_session_raw() -> MediaSessionInfo {
         let album = media_props.AlbumTitle().map(|s| s.to_string()).unwrap_or_default();
         let source_app = session.SourceAppUserModelId().map(|s| s.to_string()).unwrap_or_default();
 
+        // Timeline (position/duration) + seek capability, when the
+        // source app reports them. TimeSpan.Duration is 100ns ticks.
+        let (mut position_sec, mut duration_sec) = (0.0_f64, 0.0_f64);
+        if let Ok(timeline) = session.GetTimelineProperties() {
+            let start = timeline.StartTime().map(|t| t.Duration).unwrap_or(0);
+            let end = timeline.EndTime().map(|t| t.Duration).unwrap_or(0);
+            let pos = timeline.Position().map(|t| t.Duration).unwrap_or(0);
+            if end > start {
+                duration_sec = (end - start) as f64 / 10_000_000.0;
+                position_sec = ((pos - start).max(0)) as f64 / 10_000_000.0;
+                // Position is stamped at LastUpdatedTime; advance it
+                // while playing so the frontend estimate starts fresh.
+                if is_playing {
+                    if let Ok(updated) = timeline.LastUpdatedTime() {
+                        let now_ticks = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map(|d| (d.as_secs() as i64 + 11_644_473_600) * 10_000_000
+                                + (d.subsec_nanos() / 100) as i64)
+                            .unwrap_or(updated.UniversalTime);
+                        let drift = (now_ticks - updated.UniversalTime).max(0) as f64 / 10_000_000.0;
+                        if drift < duration_sec {
+                            position_sec = (position_sec + drift).min(duration_sec);
+                        }
+                    }
+                }
+            }
+        }
+        let can_seek = session
+            .GetPlaybackInfo()
+            .and_then(|pb| pb.Controls())
+            .and_then(|controls| controls.IsPlaybackPositionEnabled())
+            .unwrap_or(false)
+            && duration_sec > 0.0;
+
         Ok(MediaSessionInfo {
             is_active: !title.is_empty(),
             title,
@@ -326,17 +412,13 @@ fn fetch_media_session_raw() -> MediaSessionInfo {
             album,
             source_app,
             is_playing,
+            position_sec,
+            duration_sec,
+            can_seek,
         })
     })();
 
-    res.unwrap_or(MediaSessionInfo {
-        is_active: false,
-        title: String::new(),
-        artist: String::new(),
-        album: String::new(),
-        source_app: String::new(),
-        is_playing: false,
-    })
+    res.unwrap_or_else(|_| MediaSessionInfo::inactive())
 }
 
 #[tauri::command]
@@ -352,14 +434,66 @@ async fn get_media_session() -> MediaSessionInfo {
             return info;
         }
     }
-    MediaSessionInfo {
-        is_active: false,
-        title: String::new(),
-        artist: String::new(),
-        album: String::new(),
-        source_app: String::new(),
-        is_playing: false,
+    MediaSessionInfo::inactive()
+}
+
+/// Seek the current SMTC session to an absolute position (seconds).
+/// Returns false when there is no session or the app rejects seeking.
+#[tauri::command]
+async fn media_seek(position_sec: f64) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(seek_media_session(position_sec));
+        });
+        if let Ok(ok) = rx.recv_timeout(std::time::Duration::from_millis(2000)) {
+            return ok;
+        }
+        return false;
     }
+    #[allow(unreachable_code)]
+    false
+}
+
+#[cfg(target_os = "windows")]
+fn seek_media_session(position_sec: f64) -> bool {
+    use windows::Media::Control::{
+        GlobalSystemMediaTransportControlsSessionManager,
+        GlobalSystemMediaTransportControlsSessionPlaybackStatus,
+    };
+    let res: windows::core::Result<bool> = (|| {
+        let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()?.get()?;
+        let mut target = manager.GetCurrentSession().ok();
+        if target.is_none() {
+            if let Ok(sessions) = manager.GetSessions() {
+                for s in &sessions {
+                    let playing = s
+                        .GetPlaybackInfo()
+                        .and_then(|pb| pb.PlaybackStatus())
+                        .map(|st| st == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+                        .unwrap_or(false);
+                    if playing {
+                        target = Some(s.clone());
+                        break;
+                    }
+                }
+            }
+        }
+        let session = match target {
+            Some(s) => s,
+            None => return Ok(false),
+        };
+        let start_ticks = session
+            .GetTimelineProperties()
+            .and_then(|t| t.StartTime())
+            .map(|t| t.Duration)
+            .unwrap_or(0);
+        let ticks = start_ticks + (position_sec.max(0.0) * 10_000_000.0) as i64;
+        let accepted = session.TryChangePlaybackPositionAsync(ticks)?.get()?;
+        Ok(accepted)
+    })();
+    res.unwrap_or(false)
 }
 
 #[tauri::command]
@@ -550,7 +684,8 @@ fn set_notch_expanded(
 
         let center_x = mon_pos.x + ((mon_size.width as i32 - phys_w as i32) / 2);
         let off_x = (offset_x.unwrap_or(0) as f64 * scale).round() as i32;
-        let x = (center_x + off_x).clamp(mon_pos.x, mon_pos.x + mon_size.width as i32 - phys_w as i32);
+        let max_x = (mon_pos.x + mon_size.width as i32 - phys_w as i32).max(mon_pos.x);
+        let x = (center_x + off_x).clamp(mon_pos.x, max_x);
         let y = mon_pos.y;
 
         let _ = window.set_size(tauri::Size::Physical(PhysicalSize::new(phys_w, phys_h)));
@@ -896,6 +1031,57 @@ async fn set_brightness(percent: u8) -> Result<BrightnessStatus, String> {
     Err("set_brightness is only supported on Windows".to_string())
 }
 
+/// Native multi-file picker for Shelf (Windows OpenFileDialog via
+/// PowerShell STA, same pattern as brightness). None = unavailable,
+/// empty vec = user cancelled.
+#[tauri::command]
+async fn pick_files() -> Option<Vec<ShelfFile>> {
+    #[cfg(target_os = "windows")]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(pick_files_windows());
+        });
+        // The user may browse for a while; wait up to 10 minutes.
+        if let Ok(result) = rx.recv_timeout(std::time::Duration::from_secs(600)) {
+            return result;
+        }
+        return None;
+    }
+    #[allow(unreachable_code)]
+    None
+}
+
+#[cfg(target_os = "windows")]
+fn pick_files_windows() -> Option<Vec<ShelfFile>> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let script = "Add-Type -AssemblyName System.Windows.Forms;         $d = New-Object System.Windows.Forms.OpenFileDialog;         $d.Multiselect = $true; $d.Title = 'Pilih file buat Shelf Nomad';         if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {           $d.FileNames | ForEach-Object { $_ } }";
+    let output = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let files = text
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .map(|path| {
+            let name = std::path::Path::new(&path)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| path.clone());
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            ShelfFile { path, name, size }
+        })
+        .collect();
+    Some(files)
+}
+
 #[tauri::command]
 fn open_workspace_window(app_handle: tauri::AppHandle) -> Result<(), String> {
     if let Some(win) = app_handle.get_webview_window("workspace") {
@@ -998,6 +1184,8 @@ pub fn run() {
             media_play_pause,
             media_next,
             media_prev,
+            media_seek,
+            pick_files,
             set_notch_expanded,
             trim_memory,
             set_always_on_top,

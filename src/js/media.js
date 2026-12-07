@@ -6,17 +6,26 @@
  * Volume HUD: real level only if backend exposes get_volume/set_volume.
  */
 
-import { getMediaSession, mediaPlayPause, mediaNext, mediaPrev, isTauri, getSystemVolume, setSystemVolume } from "./tauri-bridge.js";
+import { getMediaSession, mediaPlayPause, mediaNext, mediaPrev, mediaSeek, isTauri, getSystemVolume, setSystemVolume } from "./tauri-bridge.js";
 
 export class MediaPlayer {
   constructor(options = {}) {
     this.onStateChange = options.onStateChange || (() => {});
+    this.showToast = options.showToast || (() => {});
+    this.onHudChange = options.onHudChange || (() => {});
     this.isWindowsMedia = false;
     this.systemSession = null;
     this.mediaPollTimer = null;
     this.isPlaying = false;
     this.trackKey = "";
     this.trackSeenAt = 0;
+    // Position model: backend position when SMTC gives one, else
+    // accumulated playing time since the track was first seen.
+    this.positionBase = 0;
+    this.playingSince = 0;
+    this.durationSec = 0;
+    this.canSeek = false;
+    this.progressTimer = null;
     this.syncedLyrics = [];
     this.plainLyrics = "";
     this.lyricTimer = null;
@@ -59,6 +68,14 @@ export class MediaPlayer {
     if (this.dom.btnNext) this.dom.btnNext.addEventListener("click", () => this.nextTrack());
     if (this.dom.btnVolDown) this.dom.btnVolDown.addEventListener("click", () => this.changeVolume(-10));
     if (this.dom.btnVolUp) this.dom.btnVolUp.addEventListener("click", () => this.changeVolume(10));
+    const scrub = document.getElementById("media-progress-container");
+    if (scrub) {
+      scrub.addEventListener("click", (e) => {
+        const rect = scrub.getBoundingClientRect();
+        if (!rect.width) return;
+        this.seekToRatio(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)));
+      });
+    }
     this.renderEmpty();
     this.startSystemMediaPolling();
     getSystemVolume().then((v) => { this.volume = v; });
@@ -84,6 +101,11 @@ export class MediaPlayer {
     if (lyrics !== undefined) this.lyricsEnabled = Boolean(lyrics);
     if (hud !== undefined) this.hudEnabled = Boolean(hud);
     [this.dom.wave, this.dom.idleWave].forEach((el) => { if (el) el.style.display = this.waveEnabled ? "" : "none"; });
+    if (!this.hudEnabled && this.dom.hud) {
+      this.dom.hud.classList.remove("show");
+      clearTimeout(this.hudTimer);
+      this.onHudChange(false);
+    }
     this.syncHomeSide(!this.isPlaying);
   }
 
@@ -96,15 +118,18 @@ export class MediaPlayer {
 
   renderEmpty() {
     this.isPlaying = false;
-    if (this.dom.title) this.dom.title.textContent = isTauri() ? "Tidak ada media aktif" : "Media hanya di app Windows";
-    if (this.dom.artist) this.dom.artist.textContent = isTauri() ? "Putar musik di Spotify / YouTube / browser" : "Preview browser: SMTC tidak tersedia";
+    if (this.dom.title) this.dom.title.textContent = "Tidak ada media aktif";
+    if (this.dom.artist) this.dom.artist.textContent = "Putar musik di Spotify / YouTube / browser";
     if (this.dom.curTime) this.dom.curTime.textContent = "0:00";
-    if (this.dom.durTime) this.dom.durTime.textContent = "-0:00";
+    if (this.dom.durTime) this.dom.durTime.textContent = "--:--";
     if (this.dom.progress) this.dom.progress.style.width = "0%";
     this.setPlayIcon(false);
     this.setWavePlaying(false);
     if (this.dom.pillMusic) this.dom.pillMusic.classList.remove("active");
     if (this.dom.wave) this.dom.wave.hidden = true;
+    this.positionBase = 0; this.playingSince = 0; this.durationSec = 0; this.canSeek = false;
+    this.stopProgressTimer();
+    this.renderProgress();
     const badge = document.getElementById("media-source-badge");
     if (badge) badge.hidden = true;
     this.syncHomeSide(true);
@@ -148,22 +173,47 @@ export class MediaPlayer {
         this.systemSession = session;
         this.isPlaying = Boolean(session.is_playing);
         const key = `${session.title}|${session.artist || ""}`;
+        const backendPos = typeof session.position_sec === "number" && session.position_sec > 0
+          ? session.position_sec : null;
         if (key !== this.trackKey) {
           this.trackKey = key;
           this.trackSeenAt = Date.now();
+          this.positionBase = backendPos || 0;
+          this.playingSince = this.isPlaying ? Date.now() : 0;
           this.syncedLyrics = [];
           this.plainLyrics = "";
           this.fetchLrclibLyrics(session.title, session.artist || "");
+        } else if (backendPos !== null && Math.abs(backendPos - this.currentPosition()) > 2.5) {
+          // Backend position wins when it disagrees (seek elsewhere,
+          // track restarted, our estimate drifted).
+          this.positionBase = backendPos;
+          this.playingSince = this.isPlaying ? Date.now() : 0;
+        } else if (this.isPlaying && !this.playingSince) {
+          this.playingSince = Date.now();
+        } else if (!this.isPlaying && this.playingSince) {
+          this.positionBase = this.currentPosition();
+          this.playingSince = 0;
         }
-        if (this.dom.title) this.dom.title.textContent = session.title;
+        this.durationSec = typeof session.duration_sec === "number" ? session.duration_sec : 0;
+        this.canSeek = Boolean(session.can_seek) && this.durationSec > 0;
+        const scrubEl = document.getElementById("media-progress-container");
+        if (scrubEl) {
+          scrubEl.style.cursor = this.canSeek ? "pointer" : "default";
+          scrubEl.title = this.canSeek ? "Klik buat lompat ke posisi ini" : "";
+        }
+        this.renderProgress();
+        if (this.isPlaying) this.startProgressTimer(); else this.stopProgressTimer();
+        if (this.dom.title) { this.dom.title.textContent = session.title; this.dom.title.title = session.title; }
         if (this.dom.artist) {
           const app = session.source_app ? session.source_app.split("!")[0].split(".exe")[0] : "";
           this.dom.artist.textContent = [session.artist, session.album, app].filter(Boolean).join(" • ") || "Windows Media";
+          this.dom.artist.title = this.dom.artist.textContent;
         }
         const badge = document.getElementById("media-source-badge");
         if (badge) {
           const app = session.source_app ? session.source_app.split("!")[0].split(".exe")[0] : "";
           badge.textContent = app;
+          badge.title = app ? `Sumber: ${app}` : "";
           badge.hidden = !app;
         }
         if (this.dom.wave) this.dom.wave.hidden = !this.isPlaying;
@@ -184,49 +234,127 @@ export class MediaPlayer {
     }
   }
 
+  noSessionFeedback() {
+    this.showToast(isTauri()
+      ? "Belum ada media aktif, Mr Wan. Putar dulu di Spotify / YouTube / browser."
+      : "Media cuma jalan di app Nomad Windows, Mr Wan.");
+  }
+
   async togglePlay() {
-    if (!isTauri()) return;
-    await mediaPlayPause();
+    if (!isTauri() || !this.isWindowsMedia) { this.noSessionFeedback(); return; }
+    const ok = await mediaPlayPause();
+    if (ok === false) this.noSessionFeedback();
     setTimeout(() => this.pollSystemMedia(), 300);
   }
 
   async nextTrack() {
-    if (!isTauri()) return;
+    if (!isTauri() || !this.isWindowsMedia) { this.noSessionFeedback(); return; }
     await mediaNext();
     setTimeout(() => this.pollSystemMedia(), 400);
   }
 
   async prevTrack() {
-    if (!isTauri()) return;
+    if (!isTauri() || !this.isWindowsMedia) { this.noSessionFeedback(); return; }
     await mediaPrev();
     setTimeout(() => this.pollSystemMedia(), 400);
+  }
+
+  currentPosition() {
+    const extra = this.playingSince ? (Date.now() - this.playingSince) / 1000 : 0;
+    const pos = this.positionBase + extra;
+    return this.durationSec > 0 ? Math.min(pos, this.durationSec) : pos;
+  }
+
+  effectiveDuration() {
+    if (this.durationSec > 0) return this.durationSec;
+    if (this.syncedLyrics.length) return this.syncedLyrics[this.syncedLyrics.length - 1].time;
+    return 0;
+  }
+
+  renderProgress() {
+    const pos = this.currentPosition();
+    const dur = this.effectiveDuration();
+    if (this.dom.curTime) this.dom.curTime.textContent = this.formatTime(pos);
+    if (this.dom.durTime) {
+      this.dom.durTime.textContent = dur > 0 ? "-" + this.formatTime(Math.max(0, dur - pos)) : "--:--";
+    }
+    if (this.dom.progress) {
+      this.dom.progress.style.width = dur > 0 ? `${Math.min(100, (pos / dur) * 100)}%` : "0%";
+    }
+  }
+
+  startProgressTimer() {
+    if (this.progressTimer) return;
+    this.progressTimer = setInterval(() => {
+      this.renderProgress();
+      if (this.syncedLyrics.length) this.renderLyrics();
+    }, 500);
+  }
+
+  stopProgressTimer() {
+    clearInterval(this.progressTimer);
+    this.progressTimer = null;
+    this.renderProgress();
+  }
+
+  async seekToRatio(ratio) {
+    const dur = this.effectiveDuration();
+    if (!this.isWindowsMedia || dur <= 0) {
+      this.showToast("Belum ada lagu yang bisa di-seek, Mr Wan.");
+      return;
+    }
+    if (!this.canSeek) {
+      this.showToast("App musiknya nggak ngasih izin seek, Mr Wan.");
+      return;
+    }
+    const target = ratio * dur;
+    const ok = await mediaSeek(target);
+    if (ok) {
+      this.positionBase = target;
+      this.playingSince = this.isPlaying ? Date.now() : 0;
+      this.renderProgress();
+      if (this.syncedLyrics.length) this.renderLyrics();
+      setTimeout(() => this.pollSystemMedia(), 400);
+    } else {
+      this.showToast("Seek gagal, Mr Wan. Coba lagi sebentar lagi.");
+    }
   }
 
   /** Volume HUD. Real only when backend volume commands exist; else honest label. */
   async changeVolume(delta) {
     if (this.volume === null) this.volume = await getSystemVolume();
     if (this.volume === null) {
-      this.showHud(null);
+      if (this.hudEnabled) this.showHud(null);
+      else this.showToast("Volume sistem belum bisa diatur dari Nomad, Mr Wan.");
       return;
     }
     const next = Math.max(0, Math.min(100, this.volume + delta));
     const applied = await setSystemVolume(next);
-    this.volume = applied === null ? next : applied;
+    if (applied === null) {
+      if (this.hudEnabled) this.showHud(null);
+      else this.showToast("Volume sistem belum bisa diatur dari Nomad, Mr Wan.");
+      return;
+    }
+    this.volume = applied;
     if (this.hudEnabled) this.showHud(this.volume);
   }
 
   showHud(level) {
-    if (!this.dom.hud) return;
+    if (!this.dom.hud || !this.hudEnabled) return;
     this.dom.hud.classList.add("show");
+    this.onHudChange(true);
     if (level === null) {
       if (this.dom.hudFill) this.dom.hudFill.style.width = "0%";
-      if (this.dom.hudLabel) this.dom.hudLabel.textContent = "Volume: command belum ada di backend";
+      if (this.dom.hudLabel) this.dom.hudLabel.textContent = "Volume belum terbaca";
     } else {
       if (this.dom.hudFill) this.dom.hudFill.style.width = `${level}%`;
       if (this.dom.hudLabel) this.dom.hudLabel.textContent = `Volume ${Math.round(level)}%`;
     }
     clearTimeout(this.hudTimer);
-    this.hudTimer = setTimeout(() => this.dom.hud.classList.remove("show"), 1600);
+    this.hudTimer = setTimeout(() => {
+      this.dom.hud.classList.remove("show");
+      this.onHudChange(false);
+    }, 1600);
   }
 
   async fetchLrclibLyrics(trackTitle, artistName = "") {
@@ -264,8 +392,7 @@ export class MediaPlayer {
   renderLyrics() {
     if (!this.dom.lyrics) return;
     if (this.syncedLyrics.length > 0) {
-      // Approx position: elapsed since track first seen (SMTC has no position).
-      const elapsed = (Date.now() - this.trackSeenAt) / 1000;
+      const elapsed = this.currentPosition();
       let idx = 0;
       this.syncedLyrics.forEach((l, i) => { if (l.time <= elapsed) idx = i; });
       const windowLines = this.syncedLyrics.slice(Math.max(0, idx - 1), idx + 3);
@@ -273,10 +400,7 @@ export class MediaPlayer {
         .map((l) => `<div class="lyric-line${l === this.syncedLyrics[idx] ? " active" : ""}">${l.text.replace(/</g, "&lt;")}</div>`)
         .join("");
       this.syncHomeSide();
-      if (this.dom.curTime) this.dom.curTime.textContent = this.formatTime(elapsed);
-      const last = this.syncedLyrics[this.syncedLyrics.length - 1];
-      if (this.dom.durTime && last) this.dom.durTime.textContent = "-" + this.formatTime(Math.max(0, last.time - elapsed));
-      if (this.dom.progress && last) this.dom.progress.style.width = `${Math.min(100, (elapsed / last.time) * 100)}%`;
+      this.renderProgress();
     } else if (this.plainLyrics) {
       this.dom.lyrics.innerHTML = this.plainLyrics.split("\n").slice(0, 4)
         .map((l) => `<div class="lyric-line">${l.replace(/</g, "&lt;")}</div>`).join("");
@@ -304,8 +428,14 @@ export class MediaPlayer {
     this.isPlaying = true;
     this.trackKey = "mock";
     this.trackSeenAt = Date.now() - 42000;
-    if (this.dom.title) this.dom.title.textContent = "Mock Song — Judul Panjang Sekali Biar Kepotong Rapi";
-    if (this.dom.artist) this.dom.artist.textContent = "Mock Artist";
+    this.positionBase = 42;
+    this.playingSince = Date.now();
+    this.durationSec = 210;
+    this.canSeek = false;
+    this.renderProgress();
+    this.startProgressTimer();
+    if (this.dom.title) { this.dom.title.textContent = "Mock Song — Judul Panjang Sekali Biar Kepotong Rapi"; this.dom.title.title = this.dom.title.textContent; }
+    if (this.dom.artist) this.dom.artist.textContent = "Mock Artist • Spotify";
     const badge = document.getElementById("media-source-badge");
     if (badge) { badge.textContent = "Spotify"; badge.hidden = false; }
     if (this.dom.wave) this.dom.wave.hidden = false;

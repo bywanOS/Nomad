@@ -8,15 +8,18 @@ export class PomodoroTimer {
     this.onComplete = options.onComplete || (() => {});
 
     this.modes = {
-      focus: { name: "Focus", duration: 25 * 60 },
-      shortBreak: { name: "Short Break", duration: 5 * 60 },
-      longBreak: { name: "Long Break", duration: 15 * 60 }
+      focus: { name: "Fokus", duration: 25 * 60 },
+      shortBreak: { name: "Istirahat", duration: 5 * 60 },
+      longBreak: { name: "Istirahat panjang", duration: 15 * 60 }
     };
 
     this.currentMode = "focus";
     this.totalDuration = this.modes.focus.duration;
     this.timeLeft = this.totalDuration;
     this.isRunning = false;
+    this.started = false; // mid-session (running or paused)
+    this.soundEnabled = true;
+    this._endAt = 0;
     this.timerInterval = null;
     this.cycleCount = 1;
     this.maxCycles = 4;
@@ -66,13 +69,22 @@ export class PomodoroTimer {
   }
 
   setDurations(focusMin, breakMin) {
+    const prevCurrent = this.modes[this.currentMode].duration;
     this.modes.focus.duration = (Number(focusMin) || 25) * 60;
     this.modes.shortBreak.duration = (Number(breakMin) || 5) * 60;
-    if (!this.isRunning) {
-      this.totalDuration = this.modes[this.currentMode].duration;
-      this.timeLeft = this.totalDuration;
-      this.updateDisplay();
+    const nextCurrent = this.modes[this.currentMode].duration;
+    if (nextCurrent === prevCurrent) return; // other Settings: hands off
+    if (!this.started) {
+      this.totalDuration = nextCurrent;
+      this.timeLeft = nextCurrent;
+    } else {
+      // Mid-session duration change: shift remaining by the delta,
+      // never silently reset a paused/running session to full.
+      this.timeLeft = Math.max(1, Math.min(nextCurrent, this.timeLeft + (nextCurrent - prevCurrent)));
+      this.totalDuration = nextCurrent;
+      if (this.isRunning) this._endAt = Date.now() + this.timeLeft * 1000;
     }
+    this.updateDisplay();
   }
 
   switchMode(modeKey) {
@@ -80,6 +92,7 @@ export class PomodoroTimer {
     this.currentMode = modeKey;
     this.totalDuration = this.modes[modeKey].duration;
     this.timeLeft = this.totalDuration;
+    this.started = false;
     this.pause();
 
     this.dom.modeBtns.forEach((b) => {
@@ -99,39 +112,50 @@ export class PomodoroTimer {
 
   start() {
     this.isRunning = true;
-    if (this.dom.btnText) this.dom.btnText.textContent = "Pause";
+    this.started = true;
+    this._endAt = Date.now() + this.timeLeft * 1000;
+    if (this.dom.btnText) this.dom.btnText.textContent = "Jeda";
     if (this.dom.btnIcon) this.dom.btnIcon.innerHTML = `<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>`;
-    if (this.dom.label) this.dom.label.textContent = `${this.modes[this.currentMode].name} in progress`;
+    if (this.dom.label) this.dom.label.textContent = `${this.modes[this.currentMode].name} jalan`;
 
     if (this.dom.pillPomoWrap) this.dom.pillPomoWrap.classList.add("active");
 
     clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
-      if (this.timeLeft > 0) {
-        this.timeLeft--;
-        this.updateDisplay();
-        this.onTick(this.timeLeft, this.totalDuration);
-      } else {
-        this.completeSession();
-      }
-    }, 1000);
+      this.timeLeft = Math.max(0, Math.ceil((this._endAt - Date.now()) / 1000));
+      this.updateDisplay();
+      this.onTick(this.timeLeft, this.totalDuration);
+      if (this.timeLeft <= 0) this.completeSession();
+    }, 250);
   }
 
   pause() {
+    if (this.isRunning) {
+      this.timeLeft = Math.max(0, Math.ceil((this._endAt - Date.now()) / 1000));
+    }
     this.isRunning = false;
-    if (this.dom.btnText) this.dom.btnText.textContent = "Resume";
+    if (this.dom.btnText) {
+      this.dom.btnText.textContent = this.started
+        ? "Lanjut"
+        : "Mulai " + this.modes[this.currentMode].name.toLowerCase();
+    }
     if (this.dom.btnIcon) this.dom.btnIcon.innerHTML = `<polygon points="5 3 19 12 5 21 5 3"/>`;
-    if (this.dom.label) this.dom.label.textContent = `${this.modes[this.currentMode].name} paused`;
+    if (this.dom.label) {
+      this.dom.label.textContent = this.started
+        ? `${this.modes[this.currentMode].name} jeda`
+        : "Siap " + this.modes[this.currentMode].name.toLowerCase();
+    }
 
     clearInterval(this.timerInterval);
     this.onTick(this.timeLeft, this.totalDuration);
   }
 
   reset() {
+    this.started = false;
     this.pause();
     this.timeLeft = this.totalDuration;
-    if (this.dom.btnText) this.dom.btnText.textContent = "Start " + this.modes[this.currentMode].name;
-    if (this.dom.label) this.dom.label.textContent = "Ready to " + this.modes[this.currentMode].name;
+    if (this.dom.btnText) this.dom.btnText.textContent = "Mulai " + this.modes[this.currentMode].name.toLowerCase();
+    if (this.dom.label) this.dom.label.textContent = "Siap " + this.modes[this.currentMode].name.toLowerCase();
     if (this.dom.pillPomoWrap) this.dom.pillPomoWrap.classList.remove("active");
     this.updateDisplay();
   }
@@ -152,10 +176,12 @@ export class PomodoroTimer {
   }
 
   completeSession() {
+    const finishedMode = this.currentMode;
+    this.started = false;
     this.pause();
-    this.playChime();
+    if (this.soundEnabled !== false) this.playChime();
 
-    if (this.currentMode === "focus") {
+    if (finishedMode === "focus") {
       if (this.cycleCount % this.maxCycles === 0) {
         this.switchMode("longBreak");
       } else {
@@ -167,7 +193,12 @@ export class PomodoroTimer {
     }
 
     this.updateCyclesUI();
-    this.onComplete(this.currentMode);
+    if (this.dom.label) {
+      this.dom.label.textContent =
+        `${this.modes[finishedMode].name} selesai — siap ${this.modes[this.currentMode].name.toLowerCase()}`;
+    }
+    if (this.dom.pillPomoWrap) this.dom.pillPomoWrap.classList.remove("active");
+    this.onComplete(finishedMode);
   }
 
   updateDisplay() {
@@ -182,7 +213,7 @@ export class PomodoroTimer {
   }
 
   updateCyclesUI() {
-    if (this.dom.cycleText) this.dom.cycleText.textContent = `(${this.cycleCount} of ${this.maxCycles})`;
+    if (this.dom.cycleText) this.dom.cycleText.textContent = `(${this.cycleCount} dari ${this.maxCycles})`;
     this.dom.dots.forEach((dot, index) => {
       if (dot) {
         dot.classList.toggle("filled", index < this.cycleCount);
@@ -198,6 +229,7 @@ export class PomodoroTimer {
 
   // Play pleasant chime alert via Web Audio
   playChime() {
+    if (this.soundEnabled === false) return;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const ctx = new AudioCtx();

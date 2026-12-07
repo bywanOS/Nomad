@@ -42,8 +42,12 @@ class NomadApp {
     this.agentProcessing = false;
     this.agentDone = false;
     this.agentDoneTimeout = null;
-    this.currentBattery = { percentage: 100, is_charging: true, has_battery: true };
-    this.currentWifi = { connected: true, signal: 75, level: 3 };
+    // Unknown until IPC answers — never fake 100%/connected.
+    this.currentBattery = { percentage: null, is_charging: false, has_battery: false, available: false };
+    this.currentWifi = { connected: false, signal: null, level: 0, ssid: "", available: false };
+    this.overlay = { toastH: 0, toastW: 0, pop: false, hud: false };
+    this._todayKey = new Date().toDateString();
+    this._lastPosition = undefined;
 
     this.dom = {
       container: document.getElementById("notch-container"),
@@ -99,6 +103,8 @@ class NomadApp {
       }
     });
     this.mediaPlayer = new MediaPlayer({
+      showToast: (m) => this.showToast(m),
+      onHudChange: (visible) => this.setHudVisible(visible),
       onStateChange: (s) => {
         const key = `${s.playing}|${s.title}|${s.artist || ""}`;
         if (key === this._lastMediaKey) return;
@@ -110,10 +116,17 @@ class NomadApp {
     this.dashboard = new DashboardWidget({});
     this.system = new SystemTracker({});
     this.shelf = new Shelf({ showToast: (m) => this.showToast(m) });
-    this.water = new WaterTracker({ onUpdate: () => this.renderWater() });
+    this.water = new WaterTracker({
+      onUpdate: () => this.renderWater(),
+      showToast: (m) => this.showToast(m)
+    });
     this.pomodoro = new PomodoroTimer({
       onTick: () => { this.pomoRunning = this.pomodoro.isRunning; this.renderIdle(); },
-      onComplete: () => this.showToast("Pomodoro selesai, Mr Wan. Istirahat dulu.")
+      onComplete: (finishedMode) => this.showToast(
+        finishedMode === "focus"
+          ? "Fokus selesai, Mr Wan. Istirahat dulu."
+          : "Istirahat selesai, Mr Wan. Balik fokus."
+      )
     });
 
     this.setupWater();
@@ -158,15 +171,12 @@ class NomadApp {
     this.awaySec = s.awaySec || 0;
     this.trimOnCollapse = s.trimOnCollapse !== false;
     this.swipePages = s.swipePages !== false;
-    // Position presets (drag still fine-tunes; preset wins on change)
-    const posOffset = { left: -460, center: 0, right: 460 }[s.position || "center"];
-    if (posOffset !== undefined && this._lastPosition !== s.position) {
-      this._lastPosition = s.position;
-      this.xOffset = posOffset;
-      localStorage.setItem("nomad_notch_x_offset", this.xOffset);
-      this._lastSizeKey = null;
-    }
-    // Modules in nav
+    // Position preset applies only when the user picks it (see
+    // applyPositionPreset from Settings). On startup the saved drag
+    // offset wins — a preset must not reset it on every restart.
+    if (this._lastPosition === undefined) this._lastPosition = s.position || "center";
+    // Modules in nav — never all off (empty nav, stranded pill).
+    if (s.modules && !Object.values(s.modules).some(Boolean)) s.modules.home = true;
     document.querySelectorAll(".nomad-tab-btn").forEach((b) => {
       const on = !s.modules || s.modules[b.dataset.tab] !== false;
       b.style.display = on ? "" : "none";
@@ -191,17 +201,22 @@ class NomadApp {
     vis(".verse", s.showVerse); vis(".qibla-row", s.showQibla);
     vis("#prayer-hijri-date", s.showHijri);
     vis(".agent-quick-chip", s.agentChips);
-    vis("#day-progress-fill", s.dayProgress);
-    if (this.water && s.bottleSize) this.water.state.bottleSize = s.bottleSize;
+    vis("#day-progress-card", s.dayProgress);
+    if (this.dashboard) this.dashboard.setDayProgressEnabled(s.dayProgress !== false);
+    if (this.water && s.bottleSize) this.water.setBottleSize(s.bottleSize);
     if (this.pomodoro) this.pomodoro.soundEnabled = s.pomoSound !== false;
     document.body.classList.toggle("no-clipboard-strip", s.clipboardStrip === false);
+    if (this.quickNotes) this.quickNotes.setClipboardEnabled(s.clipboardStrip !== false);
     document.body.classList.toggle("no-quota-rings", s.quotaRings === false);
+    if (this.system) this.system.quotaRingsEnabled = s.quotaRings !== false;
     setAlwaysOnTop(s.alwaysTop !== false);
     setClickThrough(Boolean(s.clickThrough) && !this.isExpanded);
     this.clickThroughIdle = Boolean(s.clickThrough);
     this.scheduleAway();
     this._lastClockText = null;
     this.updateClock();
+    clearTimeout(this._clockTimer);
+    this.scheduleClock();
     this.renderIdle();
     this.applySize(this.isExpanded);
   }
@@ -248,9 +263,9 @@ class NomadApp {
     if (s.standby) { layout.left = "none"; layout.center = "time"; layout.right = "glyph"; }
 
     let focus = null;
-    if (!s.standby && (this.agentProcessing || this.agentDone)) focus = "agent";
+    if (!s.standby && s.agentStatus !== false && (this.agentProcessing || this.agentDone)) focus = "agent";
     else if (!s.standby && this.pomoRunning) focus = "pomodoro";
-    else if (!s.standby && this.prayerCountdown !== false && this.prayerState && this.prayerState.remainingSec <= 3600) focus = "prayer";
+    else if (!s.standby && s.prayerCountdown !== false && this.prayerState && this.prayerState.remainingSec <= 3600) focus = "prayer";
     else if (!s.standby && this.mediaState.playing) focus = "music";
 
     const blockEls = {
@@ -265,8 +280,8 @@ class NomadApp {
     const visible = (id) => {
       if (id === "music") return this.mediaState.playing;
       if (id === "pomodoro") return this.pomoRunning;
-      if (id === "agent") return this.agentProcessing || this.agentDone;
-      if (id === "prayer") return Boolean(this.prayerState);
+      if (id === "agent") return s.agentStatus !== false && (this.agentProcessing || this.agentDone);
+      if (id === "prayer") return s.prayerCountdown !== false && Boolean(this.prayerState);
       return true;
     };
 
@@ -350,6 +365,11 @@ class NomadApp {
   }
 
   updateClock() {
+    const todayKey = new Date().toDateString();
+    if (todayKey !== this._todayKey) {
+      this._todayKey = todayKey;
+      this.onDayRollover();
+    }
     const text = this.clockText() + "|" + this.timeText();
     if (text === this._lastClockText) return;
     this._lastClockText = text;
@@ -364,7 +384,7 @@ class NomadApp {
     const ms = withSeconds
       ? 1000 - now.getMilliseconds() + 20
       : 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50;
-    setTimeout(() => { this.updateClock(); this.scheduleClock(); }, ms);
+    this._clockTimer = setTimeout(() => { this.updateClock(); this.scheduleClock(); }, ms);
   }
 
   /** Per-mode geometry. Notch flush/solid; Capsule compact float;
@@ -424,15 +444,75 @@ class NomadApp {
     }
     const style = (this.settings && this.settings.settings.style) || "notch";
     const insets = m.insets;
-    const winW = w + insets.x * 2;
+    // Collapsed overlay (toast / glyph popover / volume HUD) gets
+    // temporary window room below the pill instead of being clipped
+    // by the 26px idle window.
+    const overlay = expanded ? { h: 0, w: 0 } : this.overlayExtra();
+    const pillH = h;
+    h = h + overlay.h;
+    // Container itself widens for the overlay (base clips children,
+    // so window room alone would still cut the popover/toast sides);
+    // the idle bar stays pill-sized and centered via CSS.
+    if (overlay.w) w = Math.max(w, overlay.w);
+    let winW = w + insets.x * 2;
     const winH = h + insets.top + insets.bottom;
-    const key = `${w}x${h}:${winW}x${winH}:${style}:${expanded}:${this.xOffset}:${this.modalOpen ? 1 : 0}`;
+    // Clamp the effective offset so the window never leaves the screen
+    // (drag, presets, and width changes all go through here).
+    const screenW = (window.screen && screen.availWidth) || window.innerWidth || winW;
+    const maxOff = Math.max(0, Math.floor((screenW - winW) / 2));
+    const effOffset = Math.max(-maxOff, Math.min(maxOff, this.xOffset || 0));
+    this._effOffset = effOffset;
+    const key = `${w}x${h}:${winW}x${winH}:${style}:${expanded}:${effOffset}:${this.modalOpen ? 1 : 0}:${overlay.h}`;
     if (key === this._lastSizeKey) return; // no DOM write, no IPC when unchanged
     this._lastSizeKey = key;
     this._lastSizeAt = Date.now();
     c.style.width = `${w}px`;
     c.style.height = `${h}px`;
-    setNotchExpanded(winW, winH, expanded, this.xOffset);
+    c.style.setProperty("--overlay-top", `${pillH + 8}px`);
+    c.classList.toggle("overlay-open", overlay.h > 0);
+    setNotchExpanded(winW, winH, expanded, effOffset);
+  }
+
+  overlayExtra() {
+    const o = this.overlay || {};
+    const h = Math.max(o.toastH || 0, o.pop ? 92 : 0, o.hud ? 58 : 0);
+    const w = h ? Math.max(o.toastW || 0, o.pop ? 304 : 0, o.hud ? 324 : 0) : 0;
+    return { h, w };
+  }
+
+  setGlyphPopOpen(open) {
+    this.overlay.pop = Boolean(open);
+    this.applySize(this.isExpanded);
+  }
+
+  setHudVisible(visible) {
+    if (this.overlay.hud === Boolean(visible)) return;
+    this.overlay.hud = Boolean(visible);
+    this.applySize(this.isExpanded);
+  }
+
+  /** Explicit preset pick from Settings (clamped to the screen). */
+  applyPositionPreset(position) {
+    this._lastPosition = position;
+    const wanted = { left: -460, center: 0, right: 460 }[position] || 0;
+    const screenW = (window.screen && screen.availWidth) || window.innerWidth || 1280;
+    const maxOff = Math.max(0, Math.floor((screenW - 564) / 2));
+    this.xOffset = Math.max(-maxOff, Math.min(maxOff, wanted));
+    try { localStorage.setItem("nomad_notch_x_offset", this.xOffset); } catch (e) {}
+    this._lastSizeKey = null;
+    this.applySize(this.isExpanded);
+  }
+
+  onDayRollover() {
+    if (this.prayerTimes) this.prayerTimes.refreshDay();
+    if (this.dashboard) {
+      this.dashboard.fetchWeather(true);
+      this.dashboard.updateDayProgress();
+    }
+    if (this.water) { this.water.checkDay(); this.renderWater(); }
+    this.renderHomeCalendar();
+    this.renderTodayLines();
+    this._lastClockText = null;
   }
 
   /** API-key modal needs window room and must not collapse mid-typing. */
@@ -440,6 +520,11 @@ class NomadApp {
     this.modalOpen = Boolean(open);
     clearTimeout(this.leaveTimeout);
     if (this.isExpanded) this.applySize(true);
+    if (!this.modalOpen && this._pendingToast) {
+      const msg = this._pendingToast;
+      this._pendingToast = null;
+      this.showToast(msg);
+    }
   }
 
   /** Re-measure after async content lands (weather, prayer, lyrics). */
@@ -527,7 +612,7 @@ class NomadApp {
       setClickThrough(false);
       clearTimeout(this.enterTimeout);
       this.enterTimeout = setTimeout(() => {
-      if (!this.isExpanded) {
+      if (!this.isExpanded && !this._dragging) {
         this.isExpanded = true;
         c.classList.remove("collapsed");
         c.classList.add("expanded");
@@ -561,22 +646,33 @@ class NomadApp {
     const clock = this.dom.clock;
     if (!clock) return;
     let dragging = false, startX = 0, initialOffset = 0;
-    clock.addEventListener("mousedown", (e) => {
+    const startDrag = (e) => {
       if (e.button !== 0) return;
+      if (e.target.closest && e.target.closest("[data-glyph-slot],button")) return;
       dragging = true;
+      this._dragging = true;
+      clearTimeout(this.enterTimeout);
       startX = e.screenX;
-      initialOffset = this.xOffset;
+      initialOffset = this._effOffset !== undefined ? this._effOffset : this.xOffset;
       e.preventDefault();
-    });
+    };
+    clock.addEventListener("mousedown", startDrag);
+    const idleBar = document.getElementById("idle-bar");
+    if (idleBar) idleBar.addEventListener("mousedown", startDrag);
     window.addEventListener("mousemove", (e) => {
       if (!dragging) return;
-      this.xOffset = initialOffset + (e.screenX - startX);
+      const screenW = (window.screen && screen.availWidth) || window.innerWidth || 1280;
+      const maxOff = Math.max(0, Math.floor((screenW - 200) / 2));
+      this.xOffset = Math.max(-maxOff, Math.min(maxOff, initialOffset + (e.screenX - startX)));
+      try { localStorage.setItem("nomad_notch_x_offset", this.xOffset); } catch (err) {}
       this.applySize(this.isExpanded);
     });
     window.addEventListener("mouseup", () => {
       if (dragging) {
         dragging = false;
-        localStorage.setItem("nomad_notch_x_offset", this.xOffset);
+        this._dragging = false;
+        this.xOffset = this._effOffset !== undefined ? this._effOffset : this.xOffset;
+        try { localStorage.setItem("nomad_notch_x_offset", this.xOffset); } catch (err) {}
       }
     });
     clock.addEventListener("dblclick", (e) => {
@@ -596,22 +692,35 @@ class NomadApp {
       const slot = e.target.closest ? e.target.closest("[data-glyph-slot]") : null;
       if (slot) {
         e.stopPropagation();
-        if (!pop.hidden) { pop.hidden = true; return; }
+        if (!pop.hidden) { pop.hidden = true; this.setGlyphPopOpen(false); return; }
         const b = this.currentBattery, w = this.currentWifi;
+        const batteryText = !b.available || b.percentage == null
+          ? (b.has_battery ? "tidak terbaca" : "tidak terbaca")
+          : `<b>${b.percentage}%</b>${b.is_charging ? " · ngecas" : ""}`;
+        const wifiText = !w.available
+          ? "tidak terbaca"
+          : w.connected
+            ? `<b>${w.ssid || "tersambung"}</b>${typeof w.signal === "number" ? ` · sinyal ${w.signal}%` : ""}`
+            : "<b>putus</b>";
         pop.innerHTML =
-          `<div class="row-label">${iconSvg("battery-full", 13)}<span>Baterai <b>${b.percentage}%</b>${b.is_charging ? " · ngecas" : ""}</span></div>` +
-          `<div class="row-label">${iconSvg("wifi-high", 13)}<span>Wi-Fi <b>${w.connected ? (w.ssid || "tersambung") : "putus"}</b>${w.connected ? ` · sinyal ${w.signal}%` : ""}</span></div>`;
+          `<div class="row-label">${iconSvg("battery-full", 13)}<span>Baterai ${batteryText}</span></div>` +
+          `<div class="row-label">${iconSvg("wifi-high", 13)}<span>Wi-Fi ${wifiText}</span></div>`;
         pop.hidden = false;
+        this.setGlyphPopOpen(true);
         this.fetchTelemetry();
       } else if (!pop.hidden && !pop.contains(e.target)) {
         pop.hidden = true;
+        this.setGlyphPopOpen(false);
       }
     });
   }
 
   hideGlyphPop() {
     const pop = document.getElementById("glyph-pop");
-    if (pop) pop.hidden = true;
+    if (pop && !pop.hidden) {
+      pop.hidden = true;
+      this.setGlyphPopOpen(false);
+    }
   }
 
   renderHomeCalendar() {
@@ -621,6 +730,10 @@ class NomadApp {
     const monday = new Date(now);
     monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
     const names = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+    const monthLabel = document.getElementById("home-month-label");
+    if (monthLabel) {
+      monthLabel.textContent = now.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+    }
     row.innerHTML = names.map((n, i) => {
       const d = new Date(monday); d.setDate(monday.getDate() + i);
       const today = d.toDateString() === now.toDateString();
@@ -642,10 +755,9 @@ class NomadApp {
       lines.push(`<div class="today-line"><span class="dot"></span><span class="today-text" title="${title}">${t.dueTime ? t.dueTime + " · " : ""}${title}</span></div>`);
     });
     if (!lines.length) lines.push(`<div class="today-line"><span class="dot"></span><span class="today-text">Hari ini bersih, Mr Wan.</span></div>`);
-    ["home-today-lines", "dash-today-lines"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.innerHTML = lines.join("");
-    });
+    // "Hari ini bersih" lives once, on Home next to the calendar.
+    const el = document.getElementById("home-today-lines");
+    if (el) el.innerHTML = lines.join("");
   }
 
   setupWater() {
@@ -668,6 +780,7 @@ class NomadApp {
     set("water-goal", st.goal);
     set("water-percent", `${pct}%`);
     set("water-sub", pct >= 100 ? "Target air tercapai. Mantap, Mr Wan." : `Kurang ${Math.max(0, st.goal - st.taken)} mL lagi, Mr Wan.`);
+    set("btn-water-refill-label", `Isi ${st.bottleSize}`);
     const fill = document.getElementById("water-fill");
     if (fill) fill.style.width = `${pct}%`;
   }
@@ -684,9 +797,11 @@ class NomadApp {
       battery: this.currentBattery.percentage,
       charging: this.currentBattery.is_charging,
       hasBattery: this.currentBattery.has_battery,
+      batteryAvailable: this.currentBattery.available !== false && this.currentBattery.percentage != null,
       wifiLevel: this.currentWifi.level,
+      wifiAvailable: this.currentWifi.available !== false,
       isOffline: !navigator.onLine,
-      isDisconnected: !this.currentWifi.connected
+      isDisconnected: this.currentWifi.available !== false && !this.currentWifi.connected
     });
   }
 
@@ -739,7 +854,20 @@ class NomadApp {
       const st = states[q.get("glyph")];
       if (st) setTimeout(() => updateStatusGlyph("status", { hasBattery: true, isOffline: false, ...st }), 300);
     }
-    if (q.has("idle")) { this.renderIdle(); return; }
+    if (q.has("idle")) {
+      this.renderIdle();
+      if (q.get("mock") === "toast") setTimeout(() => { this.showToast("Pomodoro selesai, Mr Wan. Istirahat dulu."); clearTimeout(this.toastTimeout); }, 150);
+      if (q.get("mock") === "pop") {
+        const pop = document.getElementById("glyph-pop");
+        if (pop) {
+          pop.innerHTML = `<div class="row-label"><span>Baterai tidak terbaca</span></div><div class="row-label"><span>Wi-Fi tidak terbaca</span></div>`;
+          pop.hidden = false;
+          this.setGlyphPopOpen(true);
+        }
+      }
+      if (q.get("mock") === "hud" && this.mediaPlayer) setTimeout(() => { this.mediaPlayer.showHud(64); clearTimeout(this.mediaPlayer.hudTimer); }, 150);
+      return;
+    }
     const page = q.get("page") || "home";
     if (q.get("pane")) {
       document.querySelectorAll(".set-tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.setpane === q.get("pane")));
@@ -759,20 +887,34 @@ class NomadApp {
   }
 
   showToast(msg) {
+    if (this.modalOpen) {
+      this._pendingToast = msg;
+      return;
+    }
     let toast = document.getElementById("nomad-toast");
     if (!toast) {
       toast = document.createElement("div");
       toast.id = "nomad-toast";
       toast.className = "nomad-toast";
-      document.body.appendChild(toast);
+      (this.dom.container || document.body).appendChild(toast);
     }
     toast.textContent = msg;
+    // Reserve overlay room below the collapsed pill so the toast is
+    // never clipped by the tiny idle window.
+    const textW = Math.min(360, Math.max(220, msg.length * 6.2 + 30));
+    const lines = Math.max(1, Math.ceil((msg.length * 6.2) / (textW - 30)));
+    this.overlay.toastW = textW + 16;
+    this.overlay.toastH = 34 + lines * 15;
+    this.applySize(this.isExpanded);
     toast.style.opacity = "1";
     toast.style.transform = "translateX(-50%) translateY(0)";
     clearTimeout(this.toastTimeout);
     this.toastTimeout = setTimeout(() => {
       toast.style.opacity = "0";
-      toast.style.transform = "translateX(-50%) translateY(16px)";
+      toast.style.transform = "translateX(-50%) translateY(8px)";
+      this.overlay.toastH = 0;
+      this.overlay.toastW = 0;
+      this.applySize(this.isExpanded);
     }, 2500);
   }
 }

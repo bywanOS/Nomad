@@ -31,6 +31,7 @@ export class QuickNotes {
     };
 
     this.saveTimeout = null;
+    this.clipboardEnabled = true;
     this.init();
   }
 
@@ -44,6 +45,7 @@ export class QuickNotes {
   setupEventListeners() {
     if (this.dom.btnNew) {
       this.dom.btnNew.addEventListener("click", () => {
+        this.flushSave();
         this.createNote("Catatan Baru", "");
       });
     }
@@ -57,6 +59,7 @@ export class QuickNotes {
 
     if (this.dom.textarea) {
       this.dom.textarea.addEventListener("input", () => {
+        this.ensureActiveNote();
         if (this.dom.saveStatus) {
           this.dom.saveStatus.textContent = "Menyimpan...";
         }
@@ -114,14 +117,18 @@ export class QuickNotes {
     // Send Note to Cat AI Agent
     if (this.dom.btnAiConvert) {
       this.dom.btnAiConvert.addEventListener("click", () => {
+        this.flushSave();
         const content = this.dom.textarea ? this.dom.textarea.value.trim() : "";
         if (!content) {
           this.showToast("Catatan masih kosong cuy!");
           return;
         }
-        if (window.nomadApp?.catAgent) {
-          window.nomadApp.setActiveTab("agent");
-          window.nomadApp.catAgent.handleUserPrompt("Tolong ubah catatan ini jadi to-do list:\n" + content);
+        const app = window.nomadApp;
+        if (app && app.wanna) {
+          app.setActiveTab("agent");
+          app.wanna.handleUserPrompt("Tolong ubah catatan ini jadi to-do list:\n" + content);
+        } else {
+          this.showToast("Wanna belum siap, coba lagi sebentar lagi, Mr Wan.");
         }
       });
     }
@@ -131,7 +138,16 @@ export class QuickNotes {
     try { return JSON.parse(localStorage.getItem("nomad_clip_history") || "[]"); } catch (e) { return []; }
   }
 
+  setClipboardEnabled(enabled) {
+    this.clipboardEnabled = Boolean(enabled);
+    if (!this.clipboardEnabled) {
+      try { localStorage.removeItem("nomad_clip_history"); } catch (e) {}
+    }
+    this.renderClipStrip();
+  }
+
   pushClip(text) {
+    if (!this.clipboardEnabled) return;
     const t = String(text).trim();
     if (!t) return;
     const hist = [t, ...this.clipHistory().filter((x) => x !== t)].slice(0, 3);
@@ -158,6 +174,7 @@ export class QuickNotes {
 
   /** Best-effort: pull current clipboard text into the strip when Note opens. */
   async refreshClipboard() {
+    if (!this.clipboardEnabled) return;
     try {
       if (navigator.clipboard && navigator.clipboard.readText) {
         const text = await navigator.clipboard.readText();
@@ -184,9 +201,35 @@ export class QuickNotes {
     }
   }
 
+  /** First keystroke with no notes yet creates the note instead of
+   *  typing into a void that saveCurrentNote would silently drop. */
+  ensureActiveNote() {
+    if (this.notes.some((n) => n.id === this.activeNoteId)) return;
+    const note = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      title: "Catatan Baru",
+      content: this.dom.textarea ? this.dom.textarea.value : "",
+      updatedAt: Date.now()
+    };
+    this.notes.unshift(note);
+    this.activeNoteId = note.id;
+    this.saveNotes();
+    this.renderNotesList();
+  }
+
+  /** Persist pending edits now (switch/delete/convert must not lose
+   *  the last <300ms of typing to the debounce). */
+  flushSave() {
+    clearTimeout(this.saveTimeout);
+    this.saveTimeout = null;
+    if (this.dom.textarea && this.notes.some((n) => n.id === this.activeNoteId)) {
+      this.saveCurrentNote();
+    }
+  }
+
   createNote(title, content) {
     const newNote = {
-      id: Date.now().toString(),
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
       title: title || "Catatan Baru",
       content: content || "",
       updatedAt: Date.now()
@@ -229,6 +272,8 @@ export class QuickNotes {
 
   deleteActiveNote() {
     if (!this.activeNoteId) return;
+    clearTimeout(this.saveTimeout);
+    this.saveTimeout = null;
     this.notes = this.notes.filter((n) => n.id !== this.activeNoteId);
     this.activeNoteId = this.notes.length > 0 ? this.notes[0].id : null;
     this.saveNotes();
@@ -248,8 +293,8 @@ export class QuickNotes {
 
     if (filtered.length === 0) {
       const empty = document.createElement("div");
-      empty.style.cssText = "font-size: 9.5px; color: rgba(255,255,255,0.35); text-align: center; padding: 12px 4px;";
-      empty.textContent = "Tidak ada catatan.";
+      empty.className = "notes-empty";
+      empty.innerHTML = "Belum ada catatan.<br>Klik <b>Baru</b> buat mulai.";
       this.dom.listContainer.appendChild(empty);
       return;
     }
@@ -276,6 +321,7 @@ export class QuickNotes {
       item.appendChild(delBtn);
 
       item.addEventListener("click", () => {
+        if (note.id !== this.activeNoteId) this.flushSave();
         this.activeNoteId = note.id;
         this.renderNotesList();
         this.loadActiveNote();
@@ -296,6 +342,7 @@ export class QuickNotes {
   insertFormat(prefix, suffix = "") {
     const textarea = this.dom.textarea;
     if (!textarea) return;
+    this.ensureActiveNote();
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const val = textarea.value;

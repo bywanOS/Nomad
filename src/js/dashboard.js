@@ -26,6 +26,8 @@ export class DashboardWidget {
   constructor(options = {}) {
     this.city = options.city || localStorage.getItem("nomad_prayer_city") || "Depok";
     this.isKeepAwake = false;
+    this._weatherRetry = null;
+    this._dayProgressEnabled = true;
 
     this.dom = {
       weatherCity: document.getElementById("dash-weather-city"),
@@ -41,7 +43,10 @@ export class DashboardWidget {
       btnKeepAwake: document.getElementById("btn-dash-awake"),
       btnHeaderAwake: document.getElementById("btn-header-awake"),
       btnLockPc: document.getElementById("btn-dash-lock"),
-      btnScreenClip: document.getElementById("btn-dash-clip")
+      btnScreenClip: document.getElementById("btn-dash-clip"),
+      btnSettings: document.getElementById("btn-dash-settings"),
+      toggleStatus: document.getElementById("dash-toggle-status"),
+      dayExtra: document.getElementById("dash-day-extra")
     };
 
     this.init();
@@ -53,6 +58,13 @@ export class DashboardWidget {
     this.fetchWeather();
     this.updateDayProgress();
     setInterval(() => this.updateDayProgress(), 60000);
+    // Weather cache is 30 min; actually refresh when it expires.
+    setInterval(() => this.fetchWeather(), 30 * 60 * 1000);
+  }
+
+  setDayProgressEnabled(enabled) {
+    this._dayProgressEnabled = Boolean(enabled);
+    if (this._dayProgressEnabled) this.updateDayProgress();
   }
 
   setCity(cityName) {
@@ -70,6 +82,11 @@ export class DashboardWidget {
       }
       if (this.dom.btnHeaderAwake) {
         this.dom.btnHeaderAwake.classList.toggle("active", this.isKeepAwake);
+      }
+      if (this.dom.toggleStatus) {
+        this.dom.toggleStatus.textContent = this.isKeepAwake
+          ? "Awake nyala · PC nggak tidur."
+          : "Semua siap dipakai.";
       }
       // Quiet toggle, NO TOAST!
     };
@@ -93,6 +110,12 @@ export class DashboardWidget {
       });
     }
 
+    if (this.dom.btnSettings) {
+      this.dom.btnSettings.addEventListener("click", () => {
+        openWindowsSettings();
+      });
+    }
+
   }
 
   setupAppLaunchers() {
@@ -105,6 +128,7 @@ export class DashboardWidget {
   }
 
   updateDayProgress() {
+    if (!this._dayProgressEnabled) return;
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const elapsed = now.getTime() - startOfDay;
@@ -126,43 +150,74 @@ export class DashboardWidget {
     const diffHours = Math.floor(diffMs / (3600 * 1000));
     const diffMins = Math.floor((diffMs % (3600 * 1000)) / (60 * 1000));
 
+    if (this.dom.dayExtra) {
+      const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+      const daysInYear = (now.getFullYear() % 4 === 0 && now.getFullYear() % 100 !== 0) || now.getFullYear() % 400 === 0 ? 366 : 365;
+      this.dom.dayExtra.textContent = `Hari ke-${dayOfYear} · sisa ${daysInYear - dayOfYear} hari`;
+    }
+
     if (this.dom.dayProgressUntil) {
-      this.dom.dayProgressUntil.textContent = `${diffHours}h ${diffMins}m until bedtime (23.00)`;
+      this.dom.dayProgressUntil.textContent = `${diffHours}j ${diffMins}m lagi · tidur 23.00`;
     }
   }
 
-  async fetchWeather() {
+  async fetchWeather(force = false) {
     const key = this.city.toLowerCase().trim();
     const coords = CITY_COORDS[key] || CITY_COORDS["jakarta"];
-    // Weather changes slowly: serve a 30-minute localStorage cache and
-    // only hit Open-Meteo when it expires (or the city changes).
     const cacheKey = `nomad_weather_${key}`;
+    let stale = null;
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
-      if (cached && Date.now() - cached.at < 30 * 60 * 1000) {
-        this.applyWeather(coords, cached.temp, cached.code, cached.maxTemp, cached.minTemp);
-        return;
+      if (cached && typeof cached.temp === "number") {
+        stale = cached;
+        const sameDay = new Date(cached.at).toDateString() === new Date().toDateString();
+        if (!force && sameDay && Date.now() - cached.at < 30 * 60 * 1000) {
+          this.applyWeather(coords, cached.temp, cached.code, cached.maxTemp, cached.minTemp);
+          return;
+        }
       }
     } catch (e) {}
 
     try {
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        const current = data.current;
-        const temp = Math.round(current.temperature_2m);
-        const code = current.weather_code;
-        const maxTemp = data.daily?.temperature_2m_max?.[0] ? Math.round(data.daily.temperature_2m_max[0]) : temp + 4;
-        const minTemp = data.daily?.temperature_2m_min?.[0] ? Math.round(data.daily.temperature_2m_min[0]) : temp - 3;
-
-        try {
-          localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), temp, code, maxTemp, minTemp }));
-        } catch (e) {}
-        this.applyWeather(coords, temp, code, maxTemp, minTemp);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      let res;
+      try {
+        res = await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeout);
       }
+      if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
+      const data = await res.json();
+      const current = data.current;
+      if (!current || typeof current.temperature_2m !== "number") throw new Error("Cuaca kosong");
+      const temp = Math.round(current.temperature_2m);
+      const code = current.weather_code;
+      const rawMax = data.daily && data.daily.temperature_2m_max && data.daily.temperature_2m_max[0];
+      const rawMin = data.daily && data.daily.temperature_2m_min && data.daily.temperature_2m_min[0];
+      // H/L only from the API — never invented from the current temp.
+      const maxTemp = typeof rawMax === "number" ? Math.round(rawMax) : null;
+      const minTemp = typeof rawMin === "number" ? Math.round(rawMin) : null;
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), temp, code, maxTemp, minTemp }));
+      } catch (e) {}
+      this.applyWeather(coords, temp, code, maxTemp, minTemp);
     } catch (e) {
       console.warn("[DashboardWidget] Weather fetch failed:", e);
+      if (stale) {
+        this.applyWeather(coords, stale.temp, stale.code, stale.maxTemp, stale.minTemp);
+        if (this.dom.weatherDesc) {
+          this.dom.weatherDesc.textContent += " · data terakhir";
+        }
+      } else {
+        if (this.dom.weatherCity) this.dom.weatherCity.textContent = coords.name.toUpperCase();
+        if (this.dom.weatherTemp) this.dom.weatherTemp.textContent = "--°";
+        if (this.dom.weatherDesc) this.dom.weatherDesc.textContent = "Cuaca belum termuat — dicoba lagi…";
+        if (this.dom.weatherDetails) this.dom.weatherDetails.textContent = "H — • L —";
+      }
+      clearTimeout(this._weatherRetry);
+      this._weatherRetry = setTimeout(() => this.fetchWeather(true), 60000);
     }
   }
 
@@ -171,7 +226,10 @@ export class DashboardWidget {
     if (this.dom.weatherCity) this.dom.weatherCity.textContent = coords.name.toUpperCase();
     if (this.dom.weatherTemp) this.dom.weatherTemp.textContent = `${temp}°`;
     if (this.dom.weatherDesc) this.dom.weatherDesc.textContent = info.text;
-    if (this.dom.weatherDetails) this.dom.weatherDetails.textContent = `H ${maxTemp}° • L ${minTemp}°`;
+    if (this.dom.weatherDetails) {
+      this.dom.weatherDetails.textContent =
+        `H ${typeof maxTemp === "number" ? maxTemp + "°" : "—"} • L ${typeof minTemp === "number" ? minTemp + "°" : "—"}`;
+    }
     if (this.dom.pillWeatherText) this.dom.pillWeatherText.textContent = `${temp}°C`;
   }
 
