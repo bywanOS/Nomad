@@ -1,0 +1,31 @@
+[package]
+name = "nomad"
+version = "0.2.0"
+description = "NOMAD - Notch On-Demand Application Desktop"
+authors = ["NOMAD"]
+edition = "2021"
+
+[lib]
+name = "nomad_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "0.33"
+windows = { version = "0.57", features = ["Media_Control", "Foundation", "Foundation_Collections", "Win32_Foundation", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+
+# Smallest practical binary + RAM footprint. Trade-off: longer release
+# compile in CI (fat LTO + opt-level s), which is fine for tagged builds.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

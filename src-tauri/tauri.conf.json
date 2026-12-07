@@ -1,0 +1,81 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "security": {
+      "capabilities": [
+        "default"
+      ],
+      "csp": null
+    },
+    "windows": [
+      {
+        "alwaysOnTop": true,
+        "center": false,
+        "decorations": false,
+        "height": 34,
+        "label": "main",
+        "resizable": true,
+        "shadow": false,
+        "skipTaskbar": true,
+        "title": "NOMAD",
+        "transparent": true,
+        "width": 232
+      },
+      {
+        "center": true,
+        "decorations": true,
+        "height": 620,
+        "label": "workspace",
+        "resizable": true,
+        "title": "NOMAD - Task Workspace",
+        "transparent": false,
+        "url": "workspace.html",
+        "visible": false,
+        "width": 960
+      }
+    ]
+  },
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:5173",
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "targets": [
+      "nsis"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "hooks.nsh",
+        "languages": [
+          "English"
+        ]
+      }
+    }
+  },
+  "identifier": "com.nomad.notch",
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/bywanOS/Nomad/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJEOEJFQkFDQzI5NkE3MzYKUldRMnA1YkNyT3VMdlYyOEhJMXptaTB3aldkOEJTWWFtUUhLKysyN0xORXdWbjdDYVRnZmc4a3gK",
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
+  "productName": "NOMAD",
+  "version": "0.2.0"
+}

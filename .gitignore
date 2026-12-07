@@ -1,0 +1,48 @@
+﻿# --- build & deps ---
+node_modules/
+dist/
+build/
+out/
+.cache/
+__pycache__/
+*.pyc
+.venv/
+venv/
+target/
+.pytest_cache/
+
+# --- secrets ---
+.env
+.env.*
+*.key
+*.pem
+
+# --- media & binary (jangan masuk git) ---
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.wav
+*.mp3
+*.flac
+*.aep
+*.aepx
+*.prproj
+*.psd
+*.ai
+*.zip
+*.7z
+*.rar
+*.iso
+*.exe
+*.dll
+*.msi
+
+# --- os junk ---
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+
+# --- updater signing key (JANGAN commit) ---
+.secrets/
