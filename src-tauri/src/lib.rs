@@ -925,8 +925,62 @@ fn open_workspace_window(app_handle: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Lean WebView2 browser arguments, set before the Tauri builder creates
+/// any window (the runtime only reads this env var when the WebView2
+/// environment is created, and appends it to Tauri/Wry's own arguments).
+///
+/// Measured 2026-12-07: NOMAD process group 151.9 MB at 0% idle CPU
+/// (host 47.6 + GPU 35.7 + browser/"Manager" 35.7 + renderer/"Task" 20.5
+/// + Network 7.2 + Storage 3.0 + Crashpad 2.1). The separate GPU process
+/// is the biggest removable overhead, so:
+/// - `--in-process-gpu` folds the GPU process into the browser process.
+///   GPU compositing/raster stays ON, so window transparency and the
+///   morph animation keep the same rendering path. Deliberately NOT
+///   `--disable-gpu` (software raster risks the transparent window and
+///   animation smoothness) and NOT `--disable-gpu-sandbox` (weakens the
+///   sandbox for no memory win).
+/// - `--renderer-process-limit=1` keeps the pill + workspace windows on
+///   one renderer instead of spawning a second one.
+/// - The rest switch off browser services Nomad never uses (sync,
+///   extensions, default apps, component updates, background networking,
+///   translate/cast/autofill hints, back-forward cache). Page fetches
+///   (weather) and the Rust-side updater are unaffected. `--mute-audio`
+///   is safe: Nomad plays no audio itself, media control is external
+///   (SMTC). Unknown/renamed feature names are ignored by Chromium.
+#[cfg(target_os = "windows")]
+fn apply_lean_webview2_args() {
+    const LEAN_ARGS: &str = "--in-process-gpu \
+        --renderer-process-limit=1 \
+        --disable-background-networking \
+        --disable-component-update \
+        --disable-sync \
+        --disable-extensions \
+        --disable-default-apps \
+        --no-first-run \
+        --no-default-browser-check \
+        --mute-audio \
+        --disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,BackForwardCache";
+    // Preserve any arguments the user/environment already set; only
+    // append ours (and never stack them twice).
+    match std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+        Ok(existing) if existing.contains("--in-process-gpu") => {}
+        Ok(existing) if !existing.trim().is_empty() => {
+            std::env::set_var(
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+                format!("{} {}", existing.trim(), LEAN_ARGS),
+            );
+        }
+        _ => {
+            std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", LEAN_ARGS);
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    apply_lean_webview2_args();
+
     let mut initial_sys = System::new_all();
     initial_sys.refresh_all();
 
