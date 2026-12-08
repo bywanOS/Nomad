@@ -1,0 +1,6 @@
+{
+  "version": "0.6.11",
+  "url": "https://github.com/bywanOS/Nomad/releases/download/v0.6.11/NOMAD-setup-0.6.11.msi",
+  "sha256": "4fefa45cea7a773d5a0b8254da0ca65d532bcc7032a8ed9a7cedf2f98ae8eda8",
+  "notes": "NOMAD Win32 0.6.11: scroll tidak lagi ganti halaman, Island Tauri, Qur'an murottal + lirik, weather card."
+}

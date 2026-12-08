@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NOMAD Win32 full MSI per-user. Product Id="*" ProductCode baru tiap build. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="NOMAD" Language="1057" Version="0.6.11" Manufacturer="Bywan"
+           UpgradeCode="7C4E1B2A-9D3F-4A6E-B5C1-2E8F0A1D3B47">
+    <Package Description="NOMAD notch pill Win32 + Direct2D" Manufacturer="Bywan" InstallScope="perUser" Compressed="yes" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Versi NOMAD lebih baru sudah terpasang." />
+    <Media Id="1" Cabinet="nomad.cab" EmbedCab="yes" />
+    <Icon Id="NomadIcon" SourceFile="icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="NomadIcon" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder"><Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLDIR" Name="NOMAD" /></Directory></Directory>
+      <Directory Id="ProgramMenuFolder"><Directory Id="NomadMenuFolder" Name="NOMAD" /></Directory>
+    </Directory>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="MainExe" Guid="A1B2C3D4-1111-4A6E-B5C1-2E8F0A1D3B47">
+        <File Id="NomadExe" Name="NOMAD.exe" Source="NOMAD.exe" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\NOMAD" Name="InstallDir" Type="string" Value="[INSTALLDIR]" />
+      </Component>
+    </DirectoryRef>
+    <DirectoryRef Id="NomadMenuFolder">
+      <Component Id="Shortcuts" Guid="A1B2C3D4-2222-4A6E-B5C1-2E8F0A1D3B47">
+        <Shortcut Id="NomadShortcut" Name="NOMAD" Description="Jalankan NOMAD" Target="[INSTALLDIR]NOMAD.exe" WorkingDirectory="INSTALLDIR" Icon="NomadIcon" />
+        <Shortcut Id="UninstallShortcut" Name="Uninstall NOMAD" Target="[SystemFolder]msiexec.exe" Arguments="/x [ProductCode]" />
+        <RegistryValue Root="HKCU" Key="Software\NOMAD" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+    <Feature Id="MainFeature" Title="NOMAD" Level="1">
+      <ComponentRef Id="MainExe" /><ComponentRef Id="Shortcuts" />
+    </Feature>
+  </Product>
+</Wix>

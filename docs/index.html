@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOMAD — Notch buat Windows</title>
+<meta name="description" content="NOMAD: pill notch ringan buat Windows. Win32 + Direct2D, idle sekitar 13 MB. Musik + lirik, cuaca, shalat, Qur'an, catatan, dan sistem — nempel di tepi atas layar.">
+<style>
+  :root{
+    --bg:#050507; --bg2:#0a0a0d; --ink:#f4f4f6; --muted:#9a9aa3; --faint:#62626b;
+    --line:rgba(255,255,255,.09); --card:rgba(255,255,255,.045);
+    --accent:#ff3b30; --blue:#45a3ff; --green:#34c759; --amber:#ff9f0a;
+    --spring:cubic-bezier(.34,1.45,.4,1);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+
+  /* ---------- top bar (situs) ---------- */
+  .sitebar{position:sticky;top:0;z-index:50;background:rgba(5,5,7,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  .sitebar .wrap{display:flex;align-items:center;gap:28px;height:56px}
+  .logo{font-weight:800;letter-spacing:.14em;font-size:15px}
+  .logo i{color:var(--accent);font-style:normal}
+  .sitebar nav{display:flex;gap:22px;margin-left:auto;font-size:14px;color:var(--muted)}
+  .sitebar nav a{text-decoration:none}
+  .sitebar nav a:hover{color:var(--ink)}
+  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:10px 20px;font-weight:600;font-size:14px;text-decoration:none;border:1px solid var(--line);background:rgba(255,255,255,.06);transition:background .2s,transform .2s}
+  .btn:hover{background:rgba(255,255,255,.12)}
+  .btn:active{transform:scale(.97)}
+  .btn.solid{background:var(--ink);color:#0a0a0d;border-color:transparent}
+  .btn.solid:hover{background:#fff}
+  .btn svg{width:16px;height:16px;flex:none}
+  .sitebar .btn{padding:7px 16px}
+
+  /* ---------- hero + demo ---------- */
+  .hero{position:relative;text-align:center;padding:0 24px 84px;
+    background:
+      radial-gradient(720px 380px at 50% -60px,rgba(69,163,255,.14),transparent 65%),
+      radial-gradient(560px 320px at 82% 30%,rgba(255,59,48,.07),transparent 65%),
+      linear-gradient(var(--bg2),var(--bg))}
+  /* bezel layar: garis atas tempat pill nempel */
+  .bezel{height:10px;background:#000;border-bottom:1px solid rgba(255,255,255,.14);margin:0 -24px}
+
+  .stage{display:flex;justify-content:center;min-height:430px;position:relative}
+  .stage::before{content:"";position:absolute;top:26px;left:50%;transform:translateX(-50%);
+    width:min(860px,94vw);height:392px;border-radius:18px;border:1px solid rgba(255,255,255,.06);
+    background:radial-gradient(560px 300px at 50% 0,rgba(69,163,255,.10),transparent 70%),rgba(255,255,255,.018)}
+  /* ===== PILL NOMAD ===== */
+  .pill{position:relative;background:rgb(10,10,13);color:var(--ink);
+    width:172px;height:36px;border-radius:0 0 18px 18px;
+    box-shadow:0 18px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.10);
+    transition:width .55s var(--spring),height .55s var(--spring),border-radius .55s var(--spring),margin-top .55s var(--spring);
+    overflow:hidden;cursor:pointer;outline:none}
+  .pill::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.015) 42%,rgba(0,0,0,.18))}
+  /* kuping Island: cekung reverse-rounded nempel bezel */
+  .ear{position:absolute;top:0;width:18px;height:18px;pointer-events:none;transition:opacity .3s}
+  .ear.l{left:-18px;background:radial-gradient(circle at 0 100%,transparent 17.5px,rgb(10,10,13) 18px)}
+  .ear.r{right:-18px;background:radial-gradient(circle at 100% 100%,transparent 17.5px,rgb(10,10,13) 18px)}
+  /* mode Capsule: melayang, full pill, tanpa kuping */
+  .pill[data-mode="capsule"]{margin-top:14px;border-radius:999px}
+  .pill[data-mode="capsule"] .ear,.pill[data-mode="notch"] .ear{opacity:0}
+  .pill[data-mode="notch"]{border-radius:0 0 14px 14px}
+  .pill.open{width:min(580px,92vw);height:392px;border-radius:0 0 32px 32px;cursor:default}
+  .pill.open[data-mode="capsule"]{border-radius:32px}
+  .pill.open[data-mode="notch"]{border-radius:0 0 22px 22px}
+
+  /* idle row */
+  .idle{position:absolute;inset:0 0 auto 0;height:36px;display:flex;align-items:center;justify-content:center;gap:10px;
+    font-size:13px;font-weight:600;letter-spacing:.02em;transition:opacity .25s;white-space:nowrap}
+  .pill.open .idle{opacity:0;pointer-events:none}
+  .wave{display:flex;align-items:center;gap:2px;height:12px}
+  .wave b{width:2.5px;border-radius:2px;background:var(--blue);animation:wv 1s ease-in-out infinite}
+  .wave b:nth-child(1){height:5px}.wave b:nth-child(2){height:10px;animation-delay:.15s}
+  .wave b:nth-child(3){height:7px;animation-delay:.3s}.wave b:nth-child(4){height:11px;animation-delay:.45s}
+  .wave b:nth-child(5){height:6px;animation-delay:.6s}
+  @keyframes wv{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1)}}
+  .batt{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:11px;font-weight:500}
+  .batt svg{width:20px;height:11px}
+
+  /* expanded */
+  .expanded{position:absolute;inset:0;padding:12px 18px 16px;opacity:0;transform:translateY(-8px);
+    transition:opacity .3s .08s,transform .45s var(--spring) .05s;pointer-events:none;display:flex;flex-direction:column}
+  .pill.open .expanded{opacity:1;transform:none;pointer-events:auto}
+  .topbar{display:flex;align-items:center;gap:8px}
+  .nav{display:flex;gap:2px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);border-radius:999px;padding:3px;margin:0 auto}
+  .nav button{appearance:none;border:0;background:transparent;color:var(--muted);height:26px;padding:0 9px;border-radius:999px;
+    display:inline-flex;align-items:center;gap:5px;font:600 11.5px "Segoe UI",system-ui,sans-serif;cursor:pointer;transition:background .2s,color .2s}
+  .nav button svg{width:13px;height:13px}
+  .nav button span{display:none}
+  .nav button.on{background:rgba(255,255,255,.14);color:var(--ink)}
+  .nav button.on span{display:inline}
+  .nav button:hover{color:var(--ink)}
+  .gear{width:26px;height:26px;border-radius:999px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.05);
+    color:var(--muted);display:grid;place-items:center;cursor:pointer;flex:none}
+  .gear svg{width:14px;height:14px}
+  .gear:hover{color:var(--ink)}
+  .clock-mini{font-size:12px;font-weight:600;color:var(--muted);min-width:38px;text-align:left}
+
+  .pages{position:relative;flex:1;margin-top:12px;min-height:0}
+  .page{position:absolute;inset:0;opacity:0;transform:translateY(10px);transition:opacity .28s,transform .4s var(--spring);pointer-events:none;overflow:hidden}
+  .page.on{opacity:1;transform:none;pointer-events:auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .card h4{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+  .card h4 svg{width:13px;height:13px}
+
+  /* Home: musik + lirik */
+  .home-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:8px;height:100%}
+  .cover{height:118px;border-radius:10px;background:linear-gradient(140deg,#1d3a5f,#45a3ff 55%,#9fd0ff);display:grid;place-items:center;margin-bottom:12px}
+  .cover svg{width:34px;height:34px;color:rgba(255,255,255,.9)}
+  .track{font-weight:700;font-size:15px}
+  .artist{color:var(--muted);font-size:12.5px;margin-bottom:12px}
+  .controls{display:flex;align-items:center;justify-content:center;gap:18px}
+  .controls button{appearance:none;border:0;background:none;color:var(--ink);cursor:pointer;display:grid;place-items:center}
+  .controls svg{width:18px;height:18px}
+  .controls .play{width:38px;height:38px;border-radius:999px;background:var(--ink);color:#0a0a0d}
+  .controls .play svg{width:16px;height:16px}
+  .lyrics{display:flex;flex-direction:column;justify-content:center;gap:9px;text-align:left;padding:6px 4px}
+  .lyrics p{font-size:14px;color:var(--faint);font-weight:600;transition:all .45s var(--spring);line-height:1.35}
+  .lyrics p.act{font-size:19px;color:var(--ink)}
+  .lyrics .src{font-size:10.5px;color:var(--faint);font-weight:500;letter-spacing:.06em;text-transform:uppercase;margin-top:4px}
+
+  /* Dash: weather + toggles */
+  .dash-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:8px;height:100%}
+  .weather{border-radius:14px;overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column;text-align:left}
+  .sky{flex:1;padding:14px;background:linear-gradient(#0b1e3a,#173a63 60%,#2a5a8a);position:relative;overflow:hidden}
+  .sky .moon{position:absolute;top:16px;right:20px;width:26px;height:26px;border-radius:999px;background:#f5eeda;box-shadow:-7px 3px 0 0 #173a63}
+  .sky .star{position:absolute;width:2px;height:2px;border-radius:2px;background:#fff;opacity:.8}
+  .sky .hills{position:absolute;left:0;right:0;bottom:0;height:44px;
+    background:radial-gradient(180px 60px at 18% 115%,#123524 98%,transparent),radial-gradient(220px 70px at 78% 120%,#0d2a1c 98%,transparent)}
+  .sky .loc{font-size:12px;font-weight:600;display:flex;gap:5px;align-items:center;position:relative}
+  .sky .loc svg{width:12px;height:12px}
+  .sky .temp{font-size:44px;font-weight:200;line-height:1.05;position:relative}
+  .sky .cond{font-size:12.5px;color:#cfe3f5;position:relative}
+  .hours{background:#eef3f8;color:#16222e;padding:10px 14px;display:flex;justify-content:space-between;text-align:center}
+  .hours div{font-size:11px;color:#5a6b7a}
+  .hours b{display:block;font-size:13px;color:#16222e;margin-top:2px}
+  .hours svg{width:15px;height:15px;color:#e8a33d;margin:3px auto 0;display:block}
+  .toggles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 4px 9px;text-align:center;color:var(--muted);
+    font-size:10.5px;font-weight:600;cursor:pointer;transition:all .2s;appearance:none;font-family:inherit}
+  .tg svg{width:18px;height:18px;display:block;margin:0 auto 6px}
+  .tg.on{background:rgba(69,163,255,.16);border-color:rgba(69,163,255,.45);color:var(--ink)}
+  .dash-note{font-size:11px;color:var(--faint);margin-top:10px;text-align:left}
+
+  /* Qur'an */
+  .quran{text-align:center;display:flex;flex-direction:column;height:100%}
+  .quran .surah{font-weight:700;font-size:14px}
+  .quran .surah small{display:block;color:var(--muted);font-weight:500;font-size:11.5px;margin-top:2px}
+  .ayat{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:8px 18px}
+  .ayat p{transition:all .45s var(--spring)}
+  .ayat .dim{color:var(--faint);font-size:17px}
+  .ayat .act{color:var(--ink)}
+  .ayat .act .ar{font-size:30px;line-height:1.7;color:#a7e8bd}
+  .ayat .act .tr{font-size:13px;color:var(--muted);margin-top:4px}
+  .badge{display:inline-block;background:rgba(52,199,89,.16);color:#7ee2a0;border:1px solid rgba(52,199,89,.4);
+    font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 9px;margin-bottom:6px}
+  .quran .controls{padding-bottom:2px}
+
+  /* Islamic */
+  .pray{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:8px}
+  .pray .card{padding:12px 4px;text-align:center}
+  .pray .nm{font-size:11px;color:var(--muted);font-weight:600}
+  .pray .tm{font-size:16px;font-weight:700;margin-top:3px}
+  .pray .next{border-color:rgba(52,199,89,.5);background:rgba(52,199,89,.10)}
+  .pray .next .nm{color:#7ee2a0}
+  .islamic-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .big-num{font-size:26px;font-weight:700;line-height:1.1}
+  .sub{color:var(--muted);font-size:12px}
+
+  /* System */
+  .sys-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:100%}
+  .meter{margin-bottom:14px;text-align:left}
+  .meter .row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:6px}
+  .meter .row b{color:var(--ink)}
+  .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px;transition:width 1s ease}
+  .graph{width:100%;height:104px;display:block}
+
+  /* Note */
+  .note-grid{display:grid;grid-template-columns:150px 1fr;gap:8px;height:100%;text-align:left}
+  .note-item{padding:8px 10px;border-radius:8px;font-size:12.5px;color:var(--muted);font-weight:600;cursor:pointer;border:1px solid transparent}
+  .note-item.on{background:var(--card);border-color:#3a3a40;color:var(--ink)}
+  .note-body{font-size:13.5px;color:#d8d8de;line-height:1.65}
+  .note-body b{color:var(--ink)}
+  .note-foot{font-size:11px;color:var(--faint);margin-top:12px}
+
+  .demo-hint{margin-top:18px;color:var(--faint);font-size:13px}
+  .demo-hint b{color:var(--muted)}
+  .modes{display:inline-flex;gap:2px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;padding:3px;margin-top:14px}
+  .modes button{appearance:none;border:0;background:transparent;color:var(--muted);font:600 12.5px "Segoe UI",system-ui,sans-serif;
+    padding:6px 16px;border-radius:999px;cursor:pointer}
+  .modes button.on{background:var(--ink);color:#0a0a0d}
+
+  h1{font-size:clamp(38px,6vw,62px);line-height:1.06;font-weight:800;letter-spacing:-.02em;margin:56px auto 16px;max-width:760px}
+  h1 .red{color:var(--accent)}
+  .lede{color:var(--muted);font-size:18px;max-width:620px;margin:0 auto 30px}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .cta .btn{padding:13px 26px;font-size:15px}
+  .cta-note{margin-top:14px;font-size:12.5px;color:var(--faint)}
+
+  /* ---------- sections ---------- */
+  section{padding:84px 0}
+  .kicker{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+  h2{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.015em;line-height:1.12;margin-bottom:14px}
+  .sec-lede{color:var(--muted);max-width:640px;margin-bottom:40px}
+  .feat{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .feat .card{padding:24px;border-radius:18px;text-align:left}
+  .feat .ic{width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+    display:grid;place-items:center;margin-bottom:16px}
+  .feat .ic svg{width:19px;height:19px}
+  .feat h3{font-size:16.5px;margin-bottom:7px}
+  .feat p{color:var(--muted);font-size:14px}
+
+  .specs{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;text-align:center}
+  .specs .card{padding:28px 12px;border-radius:18px}
+  .specs .n{font-size:34px;font-weight:800;letter-spacing:-.02em}
+  .specs .n small{font-size:16px;color:var(--muted);font-weight:600}
+  .specs .l{color:var(--muted);font-size:13px;margin-top:5px}
+
+  .dl{background:linear-gradient(160deg,#101016,#0a0a0d);border:1px solid var(--line);border-radius:26px;
+    padding:56px 32px;text-align:center;position:relative;overflow:hidden}
+  .dl::before{content:"";position:absolute;inset:0;background:radial-gradient(520px 240px at 50% -40px,rgba(255,59,48,.13),transparent 65%)}
+  .dl>*{position:relative}
+  .dl h2{margin-bottom:10px}
+  .dl p{color:var(--muted);max-width:520px;margin:0 auto 28px}
+  .dl .fine{font-size:12px;color:var(--faint);margin-top:16px}
+
+  footer{border-top:1px solid var(--line);padding:34px 0 44px;color:var(--faint);font-size:13px}
+  footer .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
+  footer nav{margin-left:auto;display:flex;gap:20px}
+  footer a{text-decoration:none}
+  footer a:hover{color:var(--ink)}
+
+  @media (max-width:820px){
+    .feat{grid-template-columns:1fr 1fr}
+    .specs{grid-template-columns:1fr 1fr}
+    .sitebar nav{display:none}
+    .home-grid,.dash-grid{grid-template-columns:1fr}
+    .pill.open{height:470px}
+    .stage{min-height:510px}
+  }
+  @media (max-width:540px){.feat{grid-template-columns:1fr}.pray{grid-template-columns:repeat(3,1fr)}}
+  @media (prefers-reduced-motion:reduce){
+    .wave b{animation:none}
+    *{transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+
+<header class="sitebar">
+  <div class="wrap">
+    <div class="logo">NOMAD<i>.</i></div>
+    <nav>
+      <a href="#demo">Demo</a><a href="#fitur">Fitur</a><a href="#ringan">Ringan</a><a href="#download">Download</a>
+    </nav>
+    <a class="btn solid" href="#download">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/></svg>
+      Download
+    </a>
+  </div>
+</header>
+
+<div class="hero" id="demo">
+  <div class="bezel"></div>
+  <div class="stage">
+    <!-- ===== DEMO PILL ===== -->
+    <div class="pill" id="pill" data-mode="island" tabindex="0" role="button" aria-label="Demo NOMAD — arahkan kursor atau ketuk untuk membuka">
+      <span class="ear l"></span><span class="ear r"></span>
+
+      <div class="idle">
+        <span id="idleClock">--:--</span>
+        <span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span>
+        <span class="batt">
+          <svg viewBox="0 0 28 14" fill="none"><rect x="1" y="1.5" width="22" height="11" rx="3.5" stroke="currentColor" opacity=".45"/><rect x="3" y="3.5" width="15" height="7" rx="1.8" fill="#34c759"/><path d="M25.5 5v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".45"/></svg>
+          82%
+        </span>
+      </div>
+
+      <div class="expanded">
+        <div class="topbar">
+          <span class="clock-mini" id="miniClock">--:--</span>
+          <nav class="nav" id="pillNav" aria-label="Halaman NOMAD"></nav>
+          <button class="gear" type="button" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+          </button>
+        </div>
+
+        <div class="pages">
+          <!-- HOME -->
+          <div class="page on" data-page="home">
+            <div class="home-grid">
+              <div class="card">
+                <div class="cover">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5V6l10-2v11.5a3.5 3.5 0 1 1-2-3.16V7.2L11 8.8v9.7a3.5 3.5 0 1 1-2-3.16z"/></svg>
+                </div>
+                <div class="track">Judul Lagu</div>
+                <div class="artist">Nama Artis — dari platform apa pun</div>
+                <div class="controls">
+                  <button type="button" aria-label="Sebelumnya"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+                  <button class="play" type="button" id="playBtn" aria-label="Putar / jeda">
+                    <svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M7 4.5v15l13-7.5z"/></svg>
+                  </button>
+                  <button type="button" aria-label="Berikutnya"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+                </div>
+              </div>
+              <div class="card lyrics" id="lyrics">
+                <p>Baris lirik sebelumnya</p>
+                <p class="act">Baris yang lagi dinyanyikan, besar dan terang</p>
+                <p>Baris berikutnya nunggu giliran</p>
+                <p>Scroll-nya ngikutin lagu, halus</p>
+                <div class="src">Lirik sinkron · LRCLIB</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- DASH -->
+          <div class="page" data-page="dash">
+            <div class="dash-grid">
+              <div class="weather">
+                <div class="sky">
+                  <span class="moon"></span>
+                  <span class="star" style="top:22px;left:34%"></span>
+                  <span class="star" style="top:44px;left:58%"></span>
+                  <span class="star" style="top:16px;left:74%"></span>
+                  <span class="star" style="top:60px;left:22%"></span>
+                  <div class="hills"></div>
+                  <div class="loc">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11zm0-8.5a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2z"/></svg>
+                    Depok
+                  </div>
+                  <div class="temp">26&deg;</div>
+                  <div class="cond">Cerah berawan &middot; 24&deg;/31&deg; &middot; lembap 78%</div>
+                </div>
+                <div class="hours">
+                  <div>20.00<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><b>26&deg;</b></div>
+                  <div>21.00<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><b>25&deg;</b></div>
+                  <div>22.00<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><b>25&deg;</b></div>
+                  <div>23.00<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><b>24&deg;</b></div>
+                  <div>00.00<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><b>24&deg;</b></div>
+                </div>
+              </div>
+              <div>
+                <div class="toggles" id="toggles"></div>
+                <p class="dash-note">Quick toggles dipilih sendiri di Settings &gt; Modul — 12 pilihan, yang tampil yang kamu pakai.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- ISLAMIC -->
+          <div class="page" data-page="islamic">
+            <div class="pray">
+              <div class="card"><div class="nm">Subuh</div><div class="tm">04.38</div></div>
+              <div class="card"><div class="nm">Dzuhur</div><div class="tm">11.52</div></div>
+              <div class="card"><div class="nm">Ashar</div><div class="tm">15.14</div></div>
+              <div class="card"><div class="nm">Maghrib</div><div class="tm">18.02</div></div>
+              <div class="card next"><div class="nm">Isya &middot; berikutnya</div><div class="tm">19.16</div></div>
+            </div>
+            <div class="islamic-row">
+              <div class="card" style="text-align:left">
+                <h4>Hitung mundur</h4>
+                <div class="big-num" id="countdown">--:--:--</div>
+                <div class="sub">menuju Isya &middot; Depok</div>
+              </div>
+              <div class="card" style="text-align:left">
+                <h4>Tanggal Hijriah</h4>
+                <div class="big-num">20 Jumadilakhir</div>
+                <div class="sub">1448 H &middot; arah kiblat 295&deg;</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- QUR'AN -->
+          <div class="page" data-page="quran">
+            <div class="quran">
+              <div class="surah">Yasin<small>Surah ke-36 &middot; 83 ayat &middot; qari Mishary Al-Afasi</small></div>
+              <div class="ayat" id="ayat">
+                <p class="dim" dir="rtl" lang="ar">يسٓ</p>
+                <p class="act"><span class="badge">36:2</span><br>
+                  <span class="ar" dir="rtl" lang="ar">وَٱلْقُرْءَانِ ٱلْحَكِيمِ</span>
+                  <span class="tr" style="display:block">Demi Al-Qur&rsquo;an yang penuh hikmah,</span></p>
+                <p class="dim" dir="rtl" lang="ar">إِنَّكَ لَمِنَ ٱلْمُرْسَلِينَ</p>
+              </div>
+              <div class="controls">
+                <button type="button" aria-label="Ayat sebelumnya"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+                <button class="play" type="button" id="quranPlay" aria-label="Putar murottal">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
+                </button>
+                <button type="button" aria-label="Ayat berikutnya"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- NOTE -->
+          <div class="page" data-page="note">
+            <div class="note-grid">
+              <div>
+                <div class="note-item on">Ide konten minggu ini</div>
+                <div class="note-item">Brief klien — logo</div>
+                <div class="note-item">Belanja bulanan</div>
+                <div class="note-item">Shortcut Affinity</div>
+              </div>
+              <div class="card">
+                <div class="note-body"><b>Ide konten minggu ini</b><br>
+                  Carousel proses logo dari sketsa sampai final. Rekam layar pas tracing, potong 30 detik, tutup pakai hasil akhir di mockup.</div>
+                <div class="note-foot">24 kata &middot; 148 karakter &middot; Tersimpan otomatis</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SYSTEM -->
+          <div class="page" data-page="system">
+            <div class="sys-grid">
+              <div class="card">
+                <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg> Beban sekarang</h4>
+                <div class="meter"><div class="row"><span>CPU</span><b id="cpuVal">18%</b></div><div class="bar"><i id="cpuBar" style="width:18%;background:var(--green)"></i></div></div>
+                <div class="meter"><div class="row"><span>RAM</span><b>54%</b></div><div class="bar"><i style="width:54%;background:var(--blue)"></i></div></div>
+                <div class="meter"><div class="row"><span>Disk</span><b>71%</b></div><div class="bar"><i style="width:71%;background:#7d8aa0"></i></div></div>
+                <div class="meter" style="margin:0"><div class="row"><span>Baterai</span><b>82% &middot; ngecas</b></div><div class="bar"><i style="width:82%;background:var(--green)"></i></div></div>
+              </div>
+              <div class="card">
+                <h4>CPU &amp; RAM — 60 detik</h4>
+                <svg class="graph" viewBox="0 0 240 104" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M0 26h240M0 52h240M0 78h240" stroke="rgba(255,255,255,.07)"/>
+                  <path id="ramLine" fill="none" stroke="#45a3ff" stroke-width="2"/>
+                  <path id="cpuLine" fill="none" stroke="#34c759" stroke-width="2"/>
+                </svg>
+                <div class="sub" style="text-align:left;margin-top:8px">NOMAD sendiri: idle &plusmn;13 MB. Bukan Electron, bukan WebView.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="demo-hint"><b>Demo hidup:</b> arahkan kursor ke pill di atas (atau ketuk) — dia membesar. Ganti halaman pakai ikon di dalamnya.</p>
+  <div class="modes" id="modes" role="group" aria-label="Mode tampilan">
+    <button type="button" data-mode="notch">Notch</button>
+    <button type="button" data-mode="capsule">Capsule</button>
+    <button type="button" data-mode="island" class="on">Island + kuping</button>
+  </div>
+
+  <h1>Notch buat Windows,<br>tanpa bikin laptop <span class="red" style="white-space:nowrap">ngos-ngosan</span>.</h1>
+  <p class="lede">NOMAD nempel di tepi atas layar: jam, musik + lirik sinkron, cuaca, jadwal shalat, murottal Qur&rsquo;an per ayat, catatan, sampai monitor sistem. Idle-nya cuma sekitar 13 MB.</p>
+  <div class="cta">
+    <a class="btn solid" href="https://github.com/bywanOS/Nomad/releases/download/v0.6.11/NOMAD-setup-0.6.11.msi" download>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/></svg>
+      Download buat Windows
+    </a>
+    <a class="btn" href="#fitur">Lihat fitur</a>
+  </div>
+  <p class="cta-note">Windows 10/11 &middot; installer MSI &middot; gratis</p>
+</div>
+
+<section id="fitur">
+  <div class="wrap">
+    <p class="kicker">Fitur</p>
+    <h2>Satu pill, sepuluh halaman.</h2>
+    <p class="sec-lede">Hover buat membuka, geser pergi buat menutup. Semua halaman bisa dipilih tampil atau tidak di Settings &gt; Modul.</p>
+    <div class="feat">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5V6l10-2v11.5a3.5 3.5 0 1 1-2-3.16V7.2L11 8.8v9.7a3.5 3.5 0 1 1-2-3.16z"/></svg></div>
+        <h3>Musik + lirik sinkron</h3>
+        <p>Spotify, YouTube, browser — apa pun yang lagi bunyi. Lirik karaoke ngikutin posisi lagu, baris aktif tampil juga di pill kecil.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></div>
+        <h3>Cuaca yang hidup</h3>
+        <p>Kartu cuaca bergambar langit asli: siang, senja, malam berbintang, hujan — ngikutin kondisi dan jam di kotamu. Data Open-Meteo.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></div>
+        <h3>Qur&rsquo;an + murottal per ayat</h3>
+        <p>114 surah, 6 qari. Ayat tampil kayak lirik dan pindah persis pas murottal lanjut — bukan tebakan timestamp.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></div>
+        <h3>Shalat &amp; Hijriah</h3>
+        <p>Jadwal lima waktu, hitung mundur ke waktu berikutnya, tanggal Hijriah, dan arah kiblat — selalu kelihatan sekilas.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
+        <h3>Catatan, tugas, shelf</h3>
+        <p>Note dengan shortcut teks beneran (Ctrl+Z, seleksi, paste), daftar tugas, dan shelf buat naruh file sebentar.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></div>
+        <h3>Monitor sistem</h3>
+        <p>CPU, RAM, disk, baterai, Wi-Fi — grafik per detik pas dibuka, diam total pas ditutup. Nggak ada probe yang jalan percuma.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="ringan" style="padding-top:0">
+  <div class="wrap">
+    <p class="kicker">Ringan itu fitur</p>
+    <h2>Ditulis ulang pakai Win32 + Direct2D.</h2>
+    <p class="sec-lede">Bukan aplikasi web yang dibungkus. Nggak ada WebView, nggak ada runtime raksasa — satu exe native yang digambar langsung ke layar.</p>
+    <div class="specs">
+      <div class="card"><div class="n">&plusmn;13 <small>MB</small></div><div class="l">RAM saat idle, terukur di laptop</div></div>
+      <div class="card"><div class="n">&plusmn;0<small>%</small></div><div class="l">CPU idle — diam means diam</div></div>
+      <div class="card"><div class="n">10</div><div class="l">halaman, pilih yang kamu pakai</div></div>
+      <div class="card"><div class="n">3</div><div class="l">mode: Notch, Capsule, Island berkuping</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="download" style="padding-top:0">
+  <div class="wrap">
+    <div class="dl">
+      <h2>Pasang NOMAD di laptopmu.</h2>
+      <p>Installer MSI, masuk Start Menu dan daftar aplikasi kayak aplikasi beneran. Update berikutnya datang dari dalam aplikasi.</p>
+      <div class="cta">
+        <a class="btn solid" href="https://github.com/bywanOS/Nomad/releases/download/v0.6.11/NOMAD-setup-0.6.11.msi" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/></svg>
+          Download NOMAD (.msi)
+        </a>
+        <a class="btn" href="https://github.com/bywanOS/Nomad">GitHub</a>
+      </div>
+      <p class="fine">NOMAD v0.6.11 buat Windows. Installer MSI per-user, tanpa admin.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span><b style="color:var(--muted)">NOMAD.</b> Dibuat oleh Bywan — brand &amp; motion designer, Depok.</span>
+    <nav>
+      <a href="#demo">Demo</a><a href="#fitur">Fitur</a><a href="#download">Download</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var pill = document.getElementById('pill');
+
+  /* --- jam hidup --- */
+  function tickClock(){
+    var d = new Date(), p = function(n){return (n<10?'0':'')+n;};
+    var t = p(d.getHours())+':'+p(d.getMinutes());
+    document.getElementById('idleClock').textContent = t;
+    document.getElementById('miniClock').textContent = t;
+  }
+  tickClock(); setInterval(tickClock, 10000);
+
+  /* --- hitung mundur demo ke Isya 19.16 --- */
+  function tickCountdown(){
+    var now = new Date(), target = new Date(now);
+    target.setHours(19,16,0,0);
+    if (target <= now) target.setDate(target.getDate()+1);
+    var s = Math.floor((target-now)/1000), p = function(n){return (n<10?'0':'')+n;};
+    document.getElementById('countdown').textContent =
+      p(Math.floor(s/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60);
+  }
+  tickCountdown(); setInterval(tickCountdown, 1000);
+
+  /* --- nav halaman --- */
+  var ICONS = {
+    home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+    dash:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+    islamic:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
+    quran:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+    note:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    system:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>'
+  };
+  var PAGES = [
+    ['home','Home'],['dash','Dash'],['islamic','Islamic'],
+    ['quran',"Qur'an"],['note','Note'],['system','System']
+  ];
+  var nav = document.getElementById('pillNav');
+  PAGES.forEach(function(pg, i){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.page = pg[0];
+    b.className = i === 0 ? 'on' : '';
+    b.setAttribute('aria-label', pg[1]);
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[pg[0]]+'</svg><span>'+pg[1]+'</span>';
+    b.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      nav.querySelectorAll('button').forEach(function(x){x.classList.toggle('on', x===b);});
+      document.querySelectorAll('.page').forEach(function(x){
+        x.classList.toggle('on', x.dataset.page === pg[0]);
+      });
+    });
+    nav.appendChild(b);
+  });
+
+  /* --- expand / collapse: hover di desktop, ketuk di sentuh --- */
+  var closeTimer = null;
+  function open(){ clearTimeout(closeTimer); pill.classList.add('open'); }
+  function closeSoon(){
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(function(){ pill.classList.remove('open'); }, 260);
+  }
+  pill.addEventListener('mouseenter', open);
+  pill.addEventListener('mouseleave', closeSoon);
+  pill.addEventListener('focus', open);
+  pill.addEventListener('blur', closeSoon);
+  pill.addEventListener('click', function(){
+    if (!pill.classList.contains('open')) open();
+  });
+
+  /* --- mode Notch / Capsule / Island --- */
+  document.getElementById('modes').addEventListener('click', function(ev){
+    var b = ev.target.closest('button'); if (!b) return;
+    this.querySelectorAll('button').forEach(function(x){x.classList.toggle('on', x===b);});
+    pill.dataset.mode = b.dataset.mode;
+    open(); closeSoon(); /* intip sebentar biar bedanya kelihatan */
+    setTimeout(open, 60);
+  });
+
+  /* --- quick toggles demo --- */
+  var TG = [
+    ['Wi-Fi','<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.4" r="1.1" fill="currentColor" stroke="none"/>', true],
+    ['Fokus','<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/>', false],
+    ['Mute','<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5m0-5-5 5"/>', false],
+    ['Cerah','<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/>', true],
+    ['Pomodoro','<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.8 1.8M9.5 2.5h5"/>', false],
+    ['Murottal','<path d="M9 18.5V6l10-2v11.5a3.5 3.5 0 1 1-2-3.16V7.2L11 8.8v9.7a3.5 3.5 0 1 1-2-3.16z"/>', false]
+  ];
+  var tgWrap = document.getElementById('toggles');
+  TG.forEach(function(t){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tg' + (t[2] ? ' on' : '');
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+t[1]+'</svg>'+t[0];
+    b.addEventListener('click', function(ev){ ev.stopPropagation(); b.classList.toggle('on'); });
+    tgWrap.appendChild(b);
+  });
+
+  /* --- play demo: lirik jalan --- */
+  var playing = false, lyricTimer = null;
+  var playIcon = document.getElementById('playIcon');
+  document.getElementById('playBtn').addEventListener('click', function(ev){
+    ev.stopPropagation();
+    playing = !playing;
+    playIcon.innerHTML = playing
+      ? '<path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/>'
+      : '<path d="M7 4.5v15l13-7.5z"/>';
+    var lines = document.querySelectorAll('#lyrics p');
+    clearInterval(lyricTimer);
+    if (playing){
+      lyricTimer = setInterval(function(){
+        var cur = 0;
+        lines.forEach(function(l,i){ if (l.classList.contains('act')) cur = i; });
+        lines.forEach(function(l,i){ l.classList.toggle('act', i === (cur+1) % lines.length); });
+      }, 2200);
+    }
+  });
+
+  /* --- grafik sistem demo --- */
+  var cpu = [], ram = [], i;
+  for (i = 0; i < 40; i++){ cpu.push(14 + Math.random()*22); ram.push(50 + Math.random()*7); }
+  function draw(id, data){
+    var pts = data.map(function(v, j){
+      return (j/(data.length-1)*240).toFixed(1)+','+(100 - v).toFixed(1);
+    }).join(' ');
+    document.getElementById(id).setAttribute('d', 'M'+pts.replace(/ /g,' L'));
+  }
+  function drawAll(){ draw('cpuLine', cpu); draw('ramLine', ram); }
+  drawAll();
+  setInterval(function(){
+    cpu.push(Math.max(6, Math.min(64, cpu[cpu.length-1] + (Math.random()-0.5)*16))); cpu.shift();
+    ram.push(Math.max(46, Math.min(60, ram[ram.length-1] + (Math.random()-0.5)*3))); ram.shift();
+    drawAll();
+    var v = Math.round(cpu[cpu.length-1]);
+    document.getElementById('cpuVal').textContent = v + '%';
+    var bar = document.getElementById('cpuBar');
+    bar.style.width = v + '%';
+    bar.style.background = v > 45 ? 'var(--amber)' : 'var(--green)';
+  }, 1000);
+})();
+</script>
+</body>
+</html>
