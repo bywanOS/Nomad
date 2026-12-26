@@ -10,9 +10,9 @@ Pill kecil di tepi atas layar, melebar jadi halaman pas di-hover.
 ![Windows](https://img.shields.io/badge/Windows-desktop-1a1a1a?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-1a1a1a?style=flat-square)
 ![Rust](https://img.shields.io/badge/Rust-WebView2-1a1a1a?style=flat-square)
-![Versi](https://img.shields.io/badge/versi-0.4.6-e50914?style=flat-square)
+[![Release](https://img.shields.io/badge/release-v0.6.11-e50914?style=flat-square)](https://github.com/bywanOS/Nomad/releases/latest)
 
-[Halaman](#halaman) · [MVP](#mvp) · [Stack](#stack) ·
+[Download](#download) · [Halaman](#halaman) · [MVP](#mvp) · [Stack](#stack) ·
 [Jalanin](#jalanin-dari-source) · [Struktur repo](#struktur-repo)
 
 </div>
@@ -28,9 +28,11 @@ Affinity), dan target app ini sederhana: UI yang sedekat mungkin sama
 desain SVG aslinya (target 99%), pakai ikon aslinya, bukan ikon gambar
 ulang.
 
-> [!NOTE]
-> Repo ini source-nya saja — belum ada paket download publik di sini.
-> Jalanin dari source, lihat [di bawah](#jalanin-dari-source).
+## Download
+
+| Platform | Get it |
+|---|---|
+| **Windows** | [NOMAD-setup-0.6.11.msi](https://github.com/bywanOS/Nomad/releases/download/v0.6.11/NOMAD-setup-0.6.11.msi) — installer dari [release v0.6.11](https://github.com/bywanOS/Nomad/releases/tag/v0.6.11) |
 
 ## Halaman
 
