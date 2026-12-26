@@ -13,7 +13,8 @@ Pill kecil di tepi atas layar yang melebar menjadi halaman saat di-hover.
 ![Live](https://img.shields.io/badge/live%20di%20laptop%20gw-0.6.113%2Bg-e50914?style=flat-square)
 
 [Unduh](#unduh) · [Halaman](#halaman) · [MVP](#mvp) · [Stack](#stack) ·
-[Menjalankan](#menjalankan-dari-source) · [Struktur repo](#struktur-repo)
+[Menjalankan](#menjalankan-dari-source) · [Struktur repo](#struktur-repo) ·
+[English](README.en.md)
 
 </div>
 
