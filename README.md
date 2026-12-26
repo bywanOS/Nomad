@@ -4,44 +4,44 @@
 
 # Nomad
 
-**Notch desktop Windows yang gw gambar sendiri, ala Dynamic Island.**
-Pill kecil di tepi atas layar gw, melebar jadi halaman pas gw hover.
+**Notch desktop Windows rancangan gw sendiri, terinspirasi Dynamic Island.**
+Pill kecil di tepi atas layar yang melebar menjadi halaman saat di-hover.
 
 ![Windows](https://img.shields.io/badge/Windows-desktop-1a1a1a?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-1a1a1a?style=flat-square)
 ![Rust](https://img.shields.io/badge/Rust-WebView2-1a1a1a?style=flat-square)
 ![Live](https://img.shields.io/badge/live%20di%20laptop%20gw-0.6.113%2Bg-e50914?style=flat-square)
 
-[Download](#download) · [Halaman](#halaman) · [MVP](#mvp) · [Stack](#stack) ·
-[Jalanin](#jalanin-dari-source) · [Struktur repo](#struktur-repo)
+[Unduh](#unduh) · [Halaman](#halaman) · [MVP](#mvp) · [Stack](#stack) ·
+[Menjalankan](#menjalankan-dari-source) · [Struktur repo](#struktur-repo)
 
 </div>
 
 ---
 
-Gw bikin Nomad karena gw pengen notch di desktop Windows gw sendiri —
-pill kecil yang tinggal di tepi atas layar, melebar jadi halaman pas gw
-hover. Halamannya cuma kebuka lewat hover, bukan klik.
+Gw mengembangkan Nomad karena gw menginginkan notch di desktop Windows
+gw sendiri — pill kecil di tepi atas layar yang melebar menjadi halaman
+saat di-hover. Halaman hanya terbuka lewat hover, bukan klik.
 
-Desain visualnya gw gambar sendiri sebagai scene SVG (di Affinity), dan
-target gw sederhana: UI-nya sedekat mungkin sama desain SVG asli gw
-(target 99%), pakai ikon asli gw, bukan ikon gambar ulang.
+Desain visualnya gw gambar sendiri sebagai scene SVG di Affinity. Target
+gw jelas: antarmuka sedekat mungkin dengan desain SVG aslinya (target
+99%), menggunakan ikon asli gw, bukan hasil gambar ulang.
 
-## Download
+## Unduh
 
-| Platform | Get it |
+| Platform | Tautan |
 |---|---|
 | **Windows** | [Halaman release GitHub](https://github.com/bywanOS/Nomad/releases) — release publik terakhir di situ v0.6.11. Yang live di laptop gw sekarang 0.6.113+g, belum gw jadikan release publik. |
 
 ## Halaman
 
-**Idle** — yang tampil pas pill lagi diam:
+**Idle** — tampilan saat pill dalam keadaan diam:
 
 | | | | | |
 |---|---|---|---|---|
 | Waktu & tanggal | Cuaca & waktu | Notifikasi waktu salat | Waktu & lirik | Waktu & notifikasi salat |
 
-**Pages** — yang kebuka pas pill melebar:
+**Pages** — halaman yang terbuka saat pill melebar:
 
 | Halaman | Isinya |
 |---|---|
@@ -57,8 +57,9 @@ target gw sederhana: UI-nya sedekat mungkin sama desain SVG asli gw
 Quick toggles di Dashboard: mobile hotspot, Bluetooth, airplane mode,
 always awake (cegah sleep), screenshot, dark/light mode.
 
-Di luar pill-nya ada **Nomades** — jendela tugas/catatan/kalender gw yang
-terpisah dari notch, tampilannya List, Kanban, Calendar, Timeline.
+Di luar pill terdapat **Nomades**, jendela tugas, catatan, dan kalender
+gw yang terpisah dari notch, dengan tampilan List, Kanban, Calendar, dan
+Timeline.
 
 ## MVP
 
@@ -73,7 +74,7 @@ Weather + System**, plus varian idle. Sisanya menyusul.
 | Frontend | HTML/CSS/JS polos atau framework ringan, tanpa UI kit berat. Visualnya digerakkan SVG |
 | Windows | Crate `windows` (Win32 + WinRT), diekspos ke frontend sebagai Tauri commands dan events |
 
-## Jalanin dari source
+## Menjalankan dari source
 
 ```bash
 npm install
@@ -91,19 +92,19 @@ Script lain di [`package.json`](package.json): `npm run build` (vite build),
 | [`src/`](src/) | Frontend: `index.html`, `workspace.html`, styles, js, dan aset SVG desain aslinya |
 | [`src-tauri/`](src-tauri/) | Backend Rust (Tauri 2) |
 | [`docs/`](docs/) | Halaman docs (GitHub Pages) |
-| [`scripts/`](scripts/) | Script pendukung (termasuk bebasin port sebelum dev) |
+| [`scripts/`](scripts/) | Script pendukung (termasuk membebaskan port sebelum dev) |
 | [`win32/`](win32/) | Bagian Win32 |
-| [`AGENTS.md`](AGENTS.md) | Identitas project dan kesepakatan kerja buat agent |
+| [`AGENTS.md`](AGENTS.md) | Identitas project dan kesepakatan kerja untuk agent |
 
-## Catatan jujur
+## Batasan yang masih gw kerjakan
 
-- Gw belum berani bilang Nomad bebas freeze. Bukti live freeze-nya hilang
-  dan murottal nggak skip itu masih gw tunggu, RAM pill-nya juga belum
-  terbukti. Jadi jangan percaya klaim mulus dari siapa pun, termasuk gw,
-  sebelum buktinya ada.
-- Prototype `index.html` versi awal gw buat pakai Antigravity dan banyak
-  bug-nya. Repo ini gw bangun ulang bersih di Tauri, cuma memakai ulang
-  maksud desain gw sendiri — bukan menambal prototype lama.
+- Gw belum menyatakan Nomad bebas freeze. Bukti live bahwa freeze sudah
+  hilang dan murottal tidak ter-skip masih gw tunggu, dan penggunaan RAM
+  pill-nya belum terbukti terukur.
+- Prototype `index.html` versi awal gw buat dengan Antigravity dan
+  memiliki banyak bug. Repo ini gw bangun ulang secara bersih di Tauri,
+  hanya memakai ulang maksud desain gw sendiri — bukan menambal prototype
+  lama.
 
 <div align="center">
 
