@@ -1,0 +1,19 @@
+name: Usulan fitur / Feature request
+description: Usulkan fitur untuk Nomad / Suggest a feature for Nomad
+title: "[Fitur] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalahnya apa? / What is the problem?
+      description: Kebutuhan nyata di balik usulan ini, bukan cuma fiturnya. / The real need behind this request, not just the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Usulan lu / Your proposal
+      description: Bentuk solusi yang lu bayangkan, dan alternatif yang sudah lu pertimbangkan. / The solution you have in mind, and alternatives you considered.
+    validations:
+      required: true

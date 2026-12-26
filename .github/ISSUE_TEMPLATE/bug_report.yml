@@ -1,0 +1,33 @@
+name: Laporan bug / Bug report
+description: Laporkan bug di Nomad dengan bukti / Report a Nomad bug with evidence
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Apa yang terjadi? / What happened?
+      description: Jelaskan masalahnya dan apa yang lu harapkan terjadi. / Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah reproduksi / Steps to reproduce
+      description: Urutan langkah dari awal sampai bug-nya muncul. / The steps from start until the bug appears.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Bukti / Evidence
+      description: Tangkapan layar, rekaman, atau log. Klaim tanpa bukti susah gw tindaklanjuti. / Screenshot, recording, or log. Claims without evidence are hard for me to act on.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versi / Version
+      description: Versi Nomad dan sistem operasi yang lu pakai. / Your Nomad version and operating system.
+    validations:
+      required: true
