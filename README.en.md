@@ -4,13 +4,13 @@
 
 # Nomad
 
-**A Windows desktop notch of my own design, inspired by Dynamic Island.**
+**A desktop notch for Windows, inspired by Dynamic Island.**
 A small pill at the top edge of the screen that expands into pages on hover.
 
 ![Windows](https://img.shields.io/badge/Windows-desktop-1a1a1a?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-1a1a1a?style=flat-square)
 ![Rust](https://img.shields.io/badge/Rust-WebView2-1a1a1a?style=flat-square)
-![Live](https://img.shields.io/badge/live%20on%20my%20laptop-0.6.113%2Bg-e50914?style=flat-square)
+![Live](https://img.shields.io/badge/live-0.6.113%2Bg-e50914?style=flat-square)
 
 [Download](#download) · [Pages](#pages) · [MVP](#mvp) · [Stack](#stack) ·
 [Running](#running-from-source) · [Repository structure](#repository-structure) ·
@@ -20,19 +20,19 @@ A small pill at the top edge of the screen that expands into pages on hover.
 
 ---
 
-I am building Nomad because I want a notch on my own Windows desktop — a
-small pill at the top edge of the screen that expands into pages when I
-hover over it. Pages open on hover only, not on click.
+Nomad is a notch for the Windows desktop — a small pill at the top edge
+of the screen that expands into pages on hover. Pages open on hover
+only, not on click.
 
-I drew the visual design myself as SVG scenes in Affinity. My target is
-clear: an interface as close as possible to the original SVG design (99%
-target), using my original icons rather than redrawn ones.
+The visual design was drawn as SVG scenes in Affinity. The target is
+clear: an interface as close as possible to the original SVG design
+(99% target), using the original icons rather than redrawn ones.
 
 ## Download
 
 | Platform | Link |
 |---|---|
-| **Windows** | [GitHub releases page](https://github.com/bywanOS/Nomad/releases) — the latest public release there is v0.6.11. The build live on my laptop is 0.6.113+g, which I have not published as a public release yet. |
+| **Windows** | [GitHub releases page](https://github.com/bywanOS/Nomad/releases) — the latest public release there is v0.6.11. Build 0.6.113+g currently runs locally and has not been published as a public release yet. |
 
 ## Pages
 
@@ -58,8 +58,8 @@ target), using my original icons rather than redrawn ones.
 Dashboard quick toggles: mobile hotspot, Bluetooth, airplane mode, always
 awake (prevent sleep), screenshot, dark/light mode.
 
-Beyond the pill there is **Nomades**, my separate task, note, and calendar
-window, with List, Kanban, Calendar, and Timeline views.
+Beyond the pill there is **Nomades**, a separate task, note, and
+calendar window, with List, Kanban, Calendar, and Timeline views.
 
 ## MVP
 
@@ -96,17 +96,17 @@ bundle` (full tauri build).
 | [`win32/`](win32/) | Win32 parts |
 | [`AGENTS.md`](AGENTS.md) | Project identity and working agreements for agents |
 
-## Limitations I am still working on
+## Limitations still being worked on
 
-- I am not claiming Nomad is freeze-free. Live proof that the freeze is
-  gone and that murottal playback no longer skips is still pending, and
-  the pill's RAM usage is not yet proven by measurement.
-- My first `index.html` prototype was built with Antigravity and had many
-  bugs. I rebuilt this repository cleanly in Tauri, reusing only my own
-  design intent — not patching the old prototype.
+- There is no claim that Nomad is freeze-free. Live proof that the
+  freeze is gone and that murottal playback no longer skips is still
+  pending, and the pill's RAM usage is not yet proven by measurement.
+- The first `index.html` prototype was built with Antigravity and had
+  many bugs. This repository was rebuilt cleanly in Tauri, reusing only
+  the original design intent — not patching the old prototype.
 
 <div align="center">
 
-My trio: **Nomad–Caravan–Oasis** · [bywan.my.id](https://bywan.my.id)
+Part of the **Nomad–Caravan–Oasis** trio · [bywan.my.id](https://bywan.my.id)
 
 </div>

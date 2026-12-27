@@ -4,13 +4,13 @@
 
 # Nomad
 
-**Notch desktop Windows rancangan gw sendiri, terinspirasi Dynamic Island.**
+**Notch desktop untuk Windows, terinspirasi Dynamic Island.**
 Pill kecil di tepi atas layar yang melebar menjadi halaman saat di-hover.
 
 ![Windows](https://img.shields.io/badge/Windows-desktop-1a1a1a?style=flat-square)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-1a1a1a?style=flat-square)
 ![Rust](https://img.shields.io/badge/Rust-WebView2-1a1a1a?style=flat-square)
-![Live](https://img.shields.io/badge/live%20di%20laptop%20gw-0.6.113%2Bg-e50914?style=flat-square)
+![Live](https://img.shields.io/badge/live-0.6.113%2Bg-e50914?style=flat-square)
 
 [Unduh](#unduh) · [Halaman](#halaman) · [MVP](#mvp) · [Stack](#stack) ·
 [Menjalankan](#menjalankan-dari-source) · [Struktur repo](#struktur-repo) ·
@@ -20,19 +20,19 @@ Pill kecil di tepi atas layar yang melebar menjadi halaman saat di-hover.
 
 ---
 
-Gw mengembangkan Nomad karena gw menginginkan notch di desktop Windows
-gw sendiri — pill kecil di tepi atas layar yang melebar menjadi halaman
-saat di-hover. Halaman hanya terbuka lewat hover, bukan klik.
+Nomad adalah notch untuk desktop Windows — pill kecil di tepi atas layar
+yang melebar menjadi halaman saat di-hover. Halaman hanya terbuka lewat
+hover, bukan klik.
 
-Desain visualnya gw gambar sendiri sebagai scene SVG di Affinity. Target
-gw jelas: antarmuka sedekat mungkin dengan desain SVG aslinya (target
-99%), menggunakan ikon asli gw, bukan hasil gambar ulang.
+Desain visualnya digambar sebagai scene SVG di Affinity. Targetnya
+jelas: antarmuka sedekat mungkin dengan desain SVG aslinya (target 99%),
+menggunakan ikon aslinya, bukan hasil gambar ulang.
 
 ## Unduh
 
 | Platform | Tautan |
 |---|---|
-| **Windows** | [Halaman release GitHub](https://github.com/bywanOS/Nomad/releases) — release publik terakhir di situ v0.6.11. Yang live di laptop gw sekarang 0.6.113+g, belum gw jadikan release publik. |
+| **Windows** | [Halaman release GitHub](https://github.com/bywanOS/Nomad/releases) — release publik terakhir di situ v0.6.11. Build 0.6.113+g saat ini berjalan secara lokal dan belum diterbitkan sebagai release publik. |
 
 ## Halaman
 
@@ -59,7 +59,7 @@ Quick toggles di Dashboard: mobile hotspot, Bluetooth, airplane mode,
 always awake (cegah sleep), screenshot, dark/light mode.
 
 Di luar pill terdapat **Nomades**, jendela tugas, catatan, dan kalender
-gw yang terpisah dari notch, dengan tampilan List, Kanban, Calendar, dan
+yang terpisah dari notch, dengan tampilan List, Kanban, Calendar, dan
 Timeline.
 
 ## MVP
@@ -97,18 +97,18 @@ Script lain di [`package.json`](package.json): `npm run build` (vite build),
 | [`win32/`](win32/) | Bagian Win32 |
 | [`AGENTS.md`](AGENTS.md) | Identitas project dan kesepakatan kerja untuk agent |
 
-## Batasan yang masih gw kerjakan
+## Batasan yang masih dikerjakan
 
-- Gw belum menyatakan Nomad bebas freeze. Bukti live bahwa freeze sudah
-  hilang dan murottal tidak ter-skip masih gw tunggu, dan penggunaan RAM
-  pill-nya belum terbukti terukur.
-- Prototype `index.html` versi awal gw buat dengan Antigravity dan
-  memiliki banyak bug. Repo ini gw bangun ulang secara bersih di Tauri,
-  hanya memakai ulang maksud desain gw sendiri — bukan menambal prototype
+- Belum ada klaim bahwa Nomad bebas freeze. Bukti live bahwa freeze
+  sudah hilang dan murottal tidak ter-skip masih ditunggu, dan
+  penggunaan RAM pill-nya belum terbukti terukur.
+- Prototype `index.html` versi awal dibuat dengan Antigravity dan
+  memiliki banyak bug. Repo ini dibangun ulang secara bersih di Tauri,
+  hanya memakai ulang maksud desain awalnya — bukan menambal prototype
   lama.
 
 <div align="center">
 
-Trio gw: **Nomad–Caravan–Oasis** · [bywan.my.id](https://bywan.my.id)
+Bagian dari trio **Nomad–Caravan–Oasis** · [bywan.my.id](https://bywan.my.id)
 
 </div>

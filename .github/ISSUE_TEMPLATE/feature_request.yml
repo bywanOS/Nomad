@@ -13,7 +13,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: Usulan lu / Your proposal
-      description: Bentuk solusi yang lu bayangkan, dan alternatif yang sudah lu pertimbangkan. / The solution you have in mind, and alternatives you considered.
+      label: Usulan / Proposal
+      description: Bentuk solusi yang diusulkan, dan alternatif yang sudah dipertimbangkan. / The proposed solution, and alternatives already considered.
     validations:
       required: true

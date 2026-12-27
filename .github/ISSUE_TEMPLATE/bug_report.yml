@@ -7,7 +7,7 @@ body:
     id: what-happened
     attributes:
       label: Apa yang terjadi? / What happened?
-      description: Jelaskan masalahnya dan apa yang lu harapkan terjadi. / Describe the problem and what you expected instead.
+      description: Jelaskan masalahnya dan hasil yang diharapkan. / Describe the problem and the expected result instead.
     validations:
       required: true
   - type: textarea
@@ -21,13 +21,13 @@ body:
     id: evidence
     attributes:
       label: Bukti / Evidence
-      description: Tangkapan layar, rekaman, atau log. Klaim tanpa bukti susah gw tindaklanjuti. / Screenshot, recording, or log. Claims without evidence are hard for me to act on.
+      description: Tangkapan layar, rekaman, atau log. Klaim tanpa bukti sulit ditindaklanjuti. / Screenshot, recording, or log. Claims without evidence are hard to act on.
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Versi / Version
-      description: Versi Nomad dan sistem operasi yang lu pakai. / Your Nomad version and operating system.
+      description: Versi Nomad dan sistem operasi yang digunakan. / The Nomad version and operating system in use.
     validations:
       required: true
