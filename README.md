@@ -4,6 +4,8 @@
 
 # Nomad
 
+**Notch On-Demand Application Desktop**
+
 **Notch desktop untuk Windows, terinspirasi Dynamic Island.**
 Pill kecil di tepi atas layar yang melebar menjadi halaman saat di-hover.
 
@@ -20,7 +22,7 @@ Pill kecil di tepi atas layar yang melebar menjadi halaman saat di-hover.
 
 ---
 
-Nomad adalah notch untuk desktop Windows — pill kecil di tepi atas layar
+Nomad (**Notch On-Demand Application Desktop**) adalah notch untuk desktop Windows — pill kecil di tepi atas layar
 yang melebar menjadi halaman saat di-hover. Halaman hanya terbuka lewat
 hover, bukan klik.
 

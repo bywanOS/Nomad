@@ -4,6 +4,8 @@
 
 # Nomad
 
+**Notch On-Demand Application Desktop**
+
 **A desktop notch for Windows, inspired by Dynamic Island.**
 A small pill at the top edge of the screen that expands into pages on hover.
 
@@ -20,7 +22,7 @@ A small pill at the top edge of the screen that expands into pages on hover.
 
 ---
 
-Nomad is a notch for the Windows desktop — a small pill at the top edge
+Nomad (**Notch On-Demand Application Desktop**) is a notch for the Windows desktop — a small pill at the top edge
 of the screen that expands into pages on hover. Pages open on hover
 only, not on click.
 
